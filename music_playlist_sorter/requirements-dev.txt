@@ -1,0 +1,14 @@
+# Runtime dependencies
+# --------------------
+# The application itself uses only the Python standard library
+# (json, csv, hashlib, hmac, dataclasses, pathlib, random, argparse, getpass).
+# There are therefore NO runtime requirements to install.
+
+# Development / testing dependencies
+# ----------------------------------
+# Required to run the automated test suite:
+pytest>=7.4
+
+# Optional: coverage report (used to produce the "92% statement coverage"
+# figure quoted in the README and in docs/MARKING_SCHEME.md).
+pytest-cov>=4.1

@@ -31,3 +31,13 @@ lerna-debug.log*
 
 # misc
 .DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+music_playlist_sorter/data/*.json
+music_playlist_sorter/exports/
+!music_playlist_sorter/data/.gitkeep

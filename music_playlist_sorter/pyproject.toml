@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "music-playlist-sorter"
+version = "1.0.0"
+description = "Console-based music playlist sorter with authentication, persistence and 175+ automated tests."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Coursework Submission" }]
+keywords = ["playlist", "console", "oop", "coursework", "python"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Environment :: Console",
+    "Intended Audience :: Education",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4", "pytest-cov>=4.1"]
+
+[project.scripts]
+playlist-sorter = "playlist_sorter.app:main"
+
+[tool.setuptools]
+packages = ["playlist_sorter"]
+
+[tool.pytest.ini_options]
+# ``python -m pytest`` from this directory picks up these settings.
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+filterwarnings = ["error::DeprecationWarning"]
+pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["playlist_sorter"]
+branch = true
+omit = ["playlist_sorter/__main__.py"]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+]

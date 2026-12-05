@@ -1,0 +1,17 @@
+# Road Trip — sample playlist file for the Music Playlist Sorter.
+# Format:  song name | singer name | genre
+# Lines starting with # are comments and are ignored.
+# Import this with menu option 12 ("Import / download a playlist from a file").
+
+Playlist: Road Trip
+Bohemian Rhapsody | Queen | Rock
+Hotel California | Eagles | Rock
+Fast Car | Tracy Chapman | Folk
+Africa | Toto | Rock
+Mr. Blue Sky | Electric Light Orchestra | Rock
+Life on Mars? | David Bowie | Glam Rock
+
+Playlist: Coastal Drive
+Riders on the Storm | The Doors | Psychedelic Rock
+Sail | AWOLNATION | Alternative
+Island in the Sun | Weezer | Indie Rock

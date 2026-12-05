@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "exported_at": "2026-01-01 09:00:00",
+  "playlists": [
+    {
+      "name": "Workout",
+      "created_at": "2026-01-01 09:00:00",
+      "updated_at": "2026-01-01 09:00:00",
+      "songs": [
+        {"name": "Stronger", "singer": "Kanye West", "genre": "Hip-Hop"},
+        {"name": "Till I Collapse", "singer": "Eminem", "genre": "Hip-Hop"},
+        {"name": "Eye of the Tiger", "singer": "Survivor", "genre": "Rock"},
+        {"name": "POWER", "singer": "Kanye West", "genre": "Hip-Hop"}
+      ]
+    },
+    {
+      "name": "Focus",
+      "created_at": "2026-01-01 09:00:00",
+      "updated_at": "2026-01-01 09:00:00",
+      "songs": [
+        {"name": "Time", "singer": "Hans Zimmer", "genre": "Soundtrack"},
+        {"name": "Experience", "singer": "Ludovico Einaudi", "genre": "Classical"},
+        {"name": "Clair de Lune", "singer": "Claude Debussy", "genre": "Classical"},
+        {"name": "Nuvole Bianche", "singer": "Ludovico Einaudi", "genre": "Classical"}
+      ]
+    }
+  ]
+}
