@@ -63,26 +63,26 @@ Login: **`user123` / `Givemetheykey123`**
 
 ## 1:30 – 2:45 · Show library, add song, duplicate rejection, edit song
 
-*Option **1**.*
+*Option **11**.*
 
-> "Option one shows the whole library. Each playlist is a ruled section with a
+> "Option eleven shows the whole library. Each playlist is a ruled section with a
 > padded, aligned table: position, song, singer, genre. The footer confirms four
 > playlists, eighteen songs and sixteen unique titles."
 
-*Option **2**, playlist `Workout`, song `Lose Yourself`, singer `Eminem`, genre
+*Option **1**, playlist `Workout`, song `Lose Yourself`, singer `Eminem`, genre
 `Hip-Hop`.*
 
 > "Adding a song takes three attributes — name, singer and genre — all validated:
 > blank fields are rejected, and whitespace is normalised, so double spaces become
 > a single space."
 
-*Option **2** again with the same song.*
+*Option **1** again with the same song.*
 
 > "The same song cannot be added twice. The comparison ignores case and
 > punctuation, so 'lose yourself' would collide too. The message tells me to use
 > 'change song details' instead."
 
-*Option **3**, playlist `Workout`, song `Lose Yourself`, new name
+*Option **2**, playlist `Workout`, song `Lose Yourself`, new name
 `Lose Yourself (Soundtrack)`, keep singer, genre `Soundtrack`.*
 
 > "Editing a song: pressing Enter keeps the existing value, so I only change what
@@ -93,18 +93,18 @@ Login: **`user123` / `Givemetheykey123`**
 
 ## 2:45 – 4:00 · Rename, remove song, remove playlist
 
-*Option **4**, `Chill Vibes` → `Evening Chill`.*
+*Option **3**, `Chill Vibes` → `Evening Chill`.*
 
 > "Renaming a playlist keeps every song with it. Playlist names must stay unique
 > ignoring case, so renaming to 'workout' would be rejected."
 
-*Option **6**, playlist `Road Trip`, song `Fast Car`.*
+*Option **5**, playlist `Road Trip`, song `Fast Car`.*
 
 > "Removing a song: I can type the song number, the exact title, or
 > 'Title by Singer'. If a title matches two different singers — two covers of
 > 'Hallelujah', say — the program reports the ambiguity instead of guessing."
 
-*Option **13**, create `Scratch Pad`, then option **5**, `Scratch Pad`, confirm `y`.*
+*Option **13**, create `Scratch Pad`, then option **4**, `Scratch Pad`, confirm `y`.*
 
 > "Removing a playlist asks for confirmation first, because it deletes the
 > playlist **and every song inside it**. The result reports how many songs were
@@ -112,9 +112,9 @@ Login: **`user123` / `Givemetheykey123`**
 
 ---
 
-## 4:00 – 5:30 · Duplicate detection — the headline feature (option 7)
+## 4:00 – 5:30 · Duplicate detection — the headline feature (option 6)
 
-*Option **7**.*
+*Option **6**.*
 
 > "This is the most interesting requirement: identify duplicated songs in one or
 > more playlists and display all the playlists that contain a duplicate.
@@ -132,21 +132,21 @@ Login: **`user123` / `Givemetheykey123`**
 
 ---
 
-## 5:30 – 7:00 · Sorting and shuffling (options 8, 9, 10)
+## 5:30 – 7:00 · Sorting and shuffling (options 7, 8, 9)
 
-*Option **8**.*
+*Option **7**.*
 
 > "Sorting playlists by name, ascending. This is a *natural*, case-insensitive
 > sort: 'Mix 2' comes before 'Mix 10', and a leading 'The' is ignored so 'The
 > Beatles' files under B. Compare the order now — Chill Vibes, Late Night Drive,
 > Road Trip, Workout — with the creation order at the start of the demo."
 
-*Option **9**, all playlists.*
+*Option **8**, all playlists.*
 
 > "Sorting songs inside each playlist. Watch the playlist that contains 'Track 2'
 > and 'Track 10' — Track 2 comes first, which a naive string sort would get wrong."
 
-*Option **10**, single playlist `Road Trip`.*
+*Option **9**, single playlist `Road Trip`.*
 
 > "Shuffling randomises the order but never loses a song. The random number
 > generator is injected, which is why the automated test can shuffle with a fixed
@@ -155,7 +155,7 @@ Login: **`user123` / `Givemetheykey123`**
 
 ---
 
-## 7:00 – 8:30 · Import and export (options 12 and 11)
+## 7:00 – 8:30 · Import and export (options 12 and 10)
 
 *Option **12**, path `samples/road_trip.txt`.*
 
@@ -167,7 +167,7 @@ Login: **`user123` / `Givemetheykey123`**
 > exact duplicates are skipped. And a malformed line is skipped with its line
 > number rather than aborting the whole import."
 
-*Option **11**, all playlists, plain text, path `demo-out/playlists.txt`.*
+*Option **10**, all playlists, plain text, path `demo-out/playlists.txt`.*
 
 > "Exporting: the program previews the report on screen first, then writes it. Let
 > me open the file."
@@ -235,11 +235,11 @@ Login: **`user123` / `Givemetheykey123`**
 |---|---|---|
 | 0:00 | Intro | — |
 | 0:30 | Authentication | login, lock-out |
-| 1:30 | Show / add / edit | 1, 2, 3 |
-| 2:45 | Rename / remove | 4, 6, 13, 5 |
-| 4:00 | Duplicates | 7 |
-| 5:30 | Sort / shuffle | 8, 9, 10 |
-| 7:00 | Import / export | 12, 11 |
+| 1:30 | Show / add / edit | 11, 1, 2 |
+| 2:45 | Rename / remove | 3, 5, 13, 4 |
+| 4:00 | Duplicates | 6 |
+| 5:30 | Sort / shuffle | 7, 8, 9 |
+| 7:00 | Import / export | 12, 10 |
 | 8:30 | Code + reflection | source files |
 
 ## Talking points that earn the top band

@@ -132,7 +132,7 @@ def main(argv: list[str] | None = None) -> int:
     print("=" * 78)
     print(" Suggested timings:")
     print("   0:00-1:00  login, failed attempts, lock-out")
-    print("   1:00-2:30  show library, add song, change song")
+    print("   1:00-2:30  show library (11), add song (1), change song (2)")
     print("   2:30-4:00  rename, remove playlist, remove song")
     print("   4:00-5:30  duplicate detection (the head-line feature)")
     print("   5:30-7:00  sort playlists, sort songs, shuffle")
@@ -176,23 +176,23 @@ def main(argv: list[str] | None = None) -> int:
 
     # -- 2. Show / add / change ------------------------------------------
     run_feature(
-        ["1", ""],
+        ["11", ""],
         service=service,
         clock=clock,
-        title="SECTION 2 — SHOW LIBRARY (option 1)",
+        title="SECTION 2 — SHOW LIBRARY (option 11)",
         talking_points=["Four playlists, eighteen songs, numbered columns."],
         pause=args.pause,
     )
     run_feature(
-        ["2", "Workout", "Lose Yourself", "Eminem", "Hip-Hop", ""],
+        ["1", "Workout", "Lose Yourself", "Eminem", "Hip-Hop", ""],
         service=service,
         clock=clock,
-        title="SECTION 3 — ADD A SONG (option 2)",
+        title="SECTION 3 — ADD A SONG (option 1)",
         talking_points=["Title, singer and genre are all validated and stored."],
         pause=args.pause,
     )
     run_feature(
-        ["2", "Workout", "Lose Yourself", "Eminem", "Hip-Hop", ""],
+        ["1", "Workout", "Lose Yourself", "Eminem", "Hip-Hop", ""],
         service=service,
         clock=clock,
         title="SECTION 3b — DUPLICATE SONG IS REJECTED",
@@ -200,46 +200,46 @@ def main(argv: list[str] | None = None) -> int:
         pause=args.pause,
     )
     run_feature(
-        ["3", "Workout", "Lose Yourself", "Lose Yourself (Soundtrack)", "Eminem", "Soundtrack", ""],
+        ["2", "Workout", "Lose Yourself", "Lose Yourself (Soundtrack)", "Eminem", "Soundtrack", ""],
         service=service,
         clock=clock,
-        title="SECTION 4 — CHANGE SONG DETAILS (option 3)",
+        title="SECTION 4 — CHANGE SONG DETAILS (option 2)",
         talking_points=["Blank answer keeps the existing value; song id is preserved."],
         pause=args.pause,
     )
 
     # -- 3. Rename / remove ----------------------------------------------
     run_feature(
-        ["4", "Chill Vibes", "Evening Chill", ""],
+        ["3", "Chill Vibes", "Evening Chill", ""],
         service=service,
         clock=clock,
-        title="SECTION 5 — RENAME A PLAYLIST (option 4)",
+        title="SECTION 5 — RENAME A PLAYLIST (option 3)",
         talking_points=["Songs move with the playlist; names stay unique."],
         pause=args.pause,
     )
     run_feature(
-        ["6", "Road Trip", "Fast Car", ""],
+        ["5", "Road Trip", "Fast Car", ""],
         service=service,
         clock=clock,
-        title="SECTION 6 — REMOVE A SONG (option 6)",
+        title="SECTION 6 — REMOVE A SONG (option 5)",
         talking_points=["Can select by number, exact title, or 'Title by Singer'."],
         pause=args.pause,
     )
     run_feature(
-        ["13", "Scratch Pad", "", "5", "Scratch Pad", "y", ""],
+        ["13", "Scratch Pad", "", "4", "Scratch Pad", "y", ""],
         service=service,
         clock=clock,
-        title="SECTION 7 — REMOVE A PLAYLIST AND ALL ITS SONGS (option 5)",
+        title="SECTION 7 — REMOVE A PLAYLIST AND ALL ITS SONGS (option 4)",
         talking_points=["Confirmation prompt prevents accidental data loss."],
         pause=args.pause,
     )
 
     # -- 4. Duplicates ----------------------------------------------------
     run_feature(
-        ["7", ""],
+        ["6", ""],
         service=service,
         clock=clock,
-        title="SECTION 8 — FIND DUPLICATED SONGS (option 7)",
+        title="SECTION 8 — FIND DUPLICATED SONGS (option 6)",
         talking_points=[
             "Bohemian Rhapsody and Africa appear in two playlists each.",
             "Output names every playlist and the song's position in it.",
@@ -249,26 +249,26 @@ def main(argv: list[str] | None = None) -> int:
 
     # -- 5. Sorting / shuffling -------------------------------------------
     run_feature(
-        ["8", ""],
+        ["7", ""],
         service=service,
         clock=clock,
-        title="SECTION 9 — SORT PLAYLISTS BY NAME (option 8)",
+        title="SECTION 9 — SORT PLAYLISTS BY NAME (option 7)",
         talking_points=["Natural sort: 'Mix 2' precedes 'Mix 10'; leading 'The' ignored."],
         pause=args.pause,
     )
     run_feature(
-        ["9", "1", ""],
+        ["8", "1", ""],
         service=service,
         clock=clock,
-        title="SECTION 10 — SORT SONGS IN EACH PLAYLIST (option 9)",
+        title="SECTION 10 — SORT SONGS IN EACH PLAYLIST (option 8)",
         talking_points=["Track 2 now sorts before Track 10."],
         pause=args.pause,
     )
     run_feature(
-        ["10", "2", "Road Trip", ""],
+        ["9", "2", "Road Trip", ""],
         service=service,
         clock=clock,
-        title="SECTION 11 — SHUFFLE STORED SONGS (option 10)",
+        title="SECTION 11 — SHUFFLE STORED SONGS (option 9)",
         talking_points=["Order changes, membership does not; seeded RNG is testable."],
         pause=args.pause,
     )
@@ -288,10 +288,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     export_path = outdir / "playlists.txt"
     run_feature(
-        ["11", "1", "1", str(export_path), ""],
+        ["10", "1", "1", str(export_path), ""],
         service=service,
         clock=clock,
-        title="SECTION 13 — EXPORT PLAYLISTS TO A FILE (option 11)",
+        title="SECTION 13 — EXPORT PLAYLISTS TO A FILE (option 10)",
         talking_points=[
             "On-screen preview before writing.",
             "Each playlist section is followed by a 'Playlist: song, song' line.",

@@ -118,8 +118,8 @@ class TestLoginScreen:
         text = console.transcript
         assert "MUSIC PLAYLIST SORTER" in text
         assert "Signed in as user123" in text
-        assert "1. Show all playlists" in text
-        assert "11. Export playlists" in text
+        assert "1. Add a song to a playlist" in text
+        assert "10. Export playlists and songs to a file" in text
         console.assert_all_consumed()
 
     def test_wrong_password_allows_retry_then_success(self):
@@ -155,7 +155,7 @@ class TestLoginScreen:
         assert "5 minutes" in text
         assert app.login.is_locked is True
         # The menu must never have been displayed.
-        assert "1. Show all playlists" not in text
+        assert "1. Add a song to a playlist" not in text
         # All three attempts were consumed; no fourth prompt was issued.
         script.assert_all_consumed()
 
@@ -225,7 +225,7 @@ class TestMenuDispatch:
         assert "Signed out" in console.transcript
 
     def test_session_terminated_mid_menu_exits_cleanly(self):
-        app, console, code = run_app(["1"])  # show all, then EOF at the next prompt
+        app, console, code = run_app(["11"])  # show all, then EOF at the next prompt
         assert code == 0
         assert "Input stream closed" in console.transcript
 
@@ -237,7 +237,7 @@ class TestFeatureFlows:
     """Every specification operation driven through the real prompts."""
 
     def test_show_all_lists_playlists_and_songs(self, demo_service):
-        app, console, code = run_app(["1", "0"], service=demo_service)
+        app, console, code = run_app(["11", "0"], service=demo_service)
         text = console.transcript
         assert "Library contents" in text
         assert "Road Trip" in text and "Bohemian Rhapsody" in text
@@ -246,7 +246,7 @@ class TestFeatureFlows:
 
     def test_add_song_to_existing_playlist(self, demo_service):
         app, console, code = run_app(
-            ["2", "Workout", "New Banger", "DJ Shadow", "Electronic", "", "0"],
+            ["1", "Workout", "New Banger", "DJ Shadow", "Electronic", "", "0"],
             service=demo_service,
         )
         assert "Added 'New Banger' by DJ Shadow" in console.transcript
@@ -254,7 +254,7 @@ class TestFeatureFlows:
 
     def test_add_song_creates_playlist_when_library_is_empty(self, empty_service):
         app, console, code = run_app(
-            ["2", "First Mix", "Africa", "Toto", "Rock", "", "0"],
+            ["1", "First Mix", "Africa", "Toto", "Rock", "", "0"],
             service=empty_service,
         )
         assert "Created playlist 'First Mix'" in console.transcript
@@ -262,7 +262,7 @@ class TestFeatureFlows:
 
     def test_add_song_rejects_duplicate_with_friendly_message(self, demo_service):
         app, console, code = run_app(
-            ["2", "Road Trip", "Africa", "Toto", "Rock", "", "0"],
+            ["1", "Road Trip", "Africa", "Toto", "Rock", "", "0"],
             service=demo_service,
         )
         assert "already in playlist" in console.transcript
@@ -270,7 +270,7 @@ class TestFeatureFlows:
     def test_add_song_selects_playlist_by_number(self, demo_service):
         # Menu order is Road Trip, Chill Vibes, Late Night Drive, Workout.
         app, console, code = run_app(
-            ["2", "4", "Numbered Pick", "Artist", "Pop", "", "0"],
+            ["1", "4", "Numbered Pick", "Artist", "Pop", "", "0"],
             service=demo_service,
         )
         assert "Numbered Pick" in [
@@ -279,7 +279,7 @@ class TestFeatureFlows:
 
     def test_change_song_details(self, demo_service):
         app, console, code = run_app(
-            ["3", "Workout", "Stronger", "Stronger (Remix)", "Kanye West", "Hip-Hop", "", "0"],
+            ["2", "Workout", "Stronger", "Stronger (Remix)", "Kanye West", "Hip-Hop", "", "0"],
             service=demo_service,
         )
         names = [s.name for s in demo_service.get_playlist("Workout").songs]
@@ -288,35 +288,35 @@ class TestFeatureFlows:
 
     def test_change_song_with_unchanged_values_reports_nothing_to_do(self, demo_service):
         app, console, code = run_app(
-            ["3", "Workout", "1", "", "", "", "", "0"],
+            ["2", "Workout", "1", "", "", "", "", "0"],
             service=demo_service,
         )
         assert "No changes were supplied" in console.transcript
 
     def test_rename_playlist(self, demo_service):
-        app, console, code = run_app(["4", "Workout", "Gym Bangers", "", "0"], service=demo_service)
+        app, console, code = run_app(["3", "Workout", "Gym Bangers", "", "0"], service=demo_service)
         assert "Renamed playlist to 'Gym Bangers'" in console.transcript
         assert "Gym Bangers" in demo_service.playlist_names()
 
     def test_remove_playlist_requires_confirmation(self, demo_service):
-        app, console, code = run_app(["5", "Workout", "y", "", "0"], service=demo_service)
+        app, console, code = run_app(["4", "Workout", "y", "", "0"], service=demo_service)
         assert "Removed playlist 'Workout'" in console.transcript
         assert "Workout" not in demo_service.playlist_names()
 
     def test_remove_playlist_can_be_cancelled(self, demo_service):
-        app, console, code = run_app(["5", "Workout", "n", "", "0"], service=demo_service)
+        app, console, code = run_app(["4", "Workout", "n", "", "0"], service=demo_service)
         assert "Cancelled" in console.transcript
         assert "Workout" in demo_service.playlist_names()
 
     def test_remove_song_from_playlist(self, demo_service):
         app, console, code = run_app(
-            ["6", "Road Trip", "Africa", "", "0"], service=demo_service
+            ["5", "Road Trip", "Africa", "", "0"], service=demo_service
         )
         assert "Removed 'Africa'" in console.transcript
         assert "Africa" not in [s.name for s in demo_service.get_playlist("Road Trip").songs]
 
     def test_find_duplicates_lists_playlists(self, demo_service):
-        app, console, code = run_app(["7", "", "0"], service=demo_service)
+        app, console, code = run_app(["6", "", "0"], service=demo_service)
         text = console.transcript
         assert "Duplicate song report" in text
         assert "Bohemian Rhapsody" in text and "Africa" in text
@@ -326,39 +326,39 @@ class TestFeatureFlows:
     def test_find_duplicates_when_none_exist(self, empty_service):
         empty_service.create_playlist("A")
         empty_service.add_song("A", "Only", "One", "Pop")
-        app, console, code = run_app(["7", "", "0"], service=empty_service)
+        app, console, code = run_app(["6", "", "0"], service=empty_service)
         assert "No duplicated songs" in console.transcript
 
     def test_sort_playlists(self, demo_service):
-        app, console, code = run_app(["8", "", "0"], service=demo_service)
+        app, console, code = run_app(["7", "", "0"], service=demo_service)
         assert "Sorted 4 playlist(s) by name A→Z" in console.transcript
         assert demo_service.playlist_names()[0] == "Chill Vibes"
 
     def test_sort_songs_in_all_playlists(self, demo_service):
         demo_service.add_song("Chill Vibes", "AAA First", "Z", "Pop")
-        app, console, code = run_app(["9", "1", "", "0"], service=demo_service)
+        app, console, code = run_app(["8", "1", "", "0"], service=demo_service)
         assert "Sorted songs by name A→Z in 4 playlist(s)" in console.transcript
         assert [s.name for s in demo_service.get_playlist("Chill Vibes").songs][0] == "AAA First"
 
     def test_sort_songs_in_one_playlist(self, demo_service):
-        app, console, code = run_app(["9", "2", "Workout", "", "0"], service=demo_service)
+        app, console, code = run_app(["8", "2", "Workout", "", "0"], service=demo_service)
         assert "Sorted 4 song(s) in 'Workout'" in console.transcript
 
     def test_shuffle_all_playlists(self, demo_service):
         before = {n: sorted(s.name for s in demo_service.get_playlist(n).songs) for n in demo_service.playlist_names()}
-        app, console, code = run_app(["10", "1", "", "0"], service=demo_service)
+        app, console, code = run_app(["9", "1", "", "0"], service=demo_service)
         assert "Shuffled songs in" in console.transcript
         for name, expected in before.items():
             assert sorted(s.name for s in demo_service.get_playlist(name).songs) == expected
 
     def test_shuffle_single_playlist(self, demo_service):
-        app, console, code = run_app(["10", "2", "Road Trip", "", "0"], service=demo_service)
+        app, console, code = run_app(["9", "2", "Road Trip", "", "0"], service=demo_service)
         assert "Shuffled 5 song(s) in 'Road Trip'" in console.transcript
 
     def test_export_all_playlists_to_file(self, demo_service, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
         app, console, code = run_app(
-            ["11", "1", "1", "", "", "0"], service=demo_service
+            ["10", "1", "1", "", "", "0"], service=demo_service
         )
         text = console.transcript
         assert "Preview" in text
@@ -370,7 +370,7 @@ class TestFeatureFlows:
     def test_export_single_playlist_as_csv(self, demo_service, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
         app, console, code = run_app(
-            ["11", "2", "Workout", "2", "exports/workout.csv", "0"], service=demo_service
+            ["10", "2", "Workout", "2", "exports/workout.csv", "0"], service=demo_service
         )
         exported = tmp_path / "exports" / "workout.csv"
         assert exported.exists()
@@ -380,7 +380,7 @@ class TestFeatureFlows:
 
     def test_export_missing_playlist_is_reported(self, empty_service, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
-        app, console, code = run_app(["11", "", "0"], service=empty_service)
+        app, console, code = run_app(["10", "", "0"], service=empty_service)
         assert "no playlists to export" in console.transcript
 
     def test_import_sample_file(self, empty_service, sample_text_file):

@@ -38,26 +38,39 @@ from .errors import (
 )
 from .services import PlaylistService
 
-#: The eleven specification operations as ``(key, title, handler-name)``.
-#: The order matches the coursework brief exactly, which makes the menu easy to
-#: cross-reference with the marking scheme during the demonstration.
+#: The menu, ordered to match the coursework brief's numbered task list.
+#: Options 1-10 are the specification's operations *in the brief's own order*
+#: (1 = add song ... 10 = export), so a marker can cross-reference the screen
+#: against the task sheet directly. Options 11-14 are supporting operations.
 MENU_ITEMS: tuple[tuple[str, str], ...] = (
-    ("1", "Show all playlists and songs"),
-    ("2", "Add a song to a playlist"),
-    ("3", "Change song details (name, singer, genre)"),
-    ("4", "Rename a playlist"),
-    ("5", "Remove a playlist and all of its songs"),
-    ("6", "Remove a song from a playlist"),
-    ("7", "Find duplicated songs across playlists"),
-    ("8", "Sort playlists by name (A→Z)"),
-    ("9", "Sort songs in each playlist by name (A→Z)"),
-    ("10", "Shuffle stored songs in each playlist"),
-    ("11", "Export playlists and songs to a file"),
+    ("1", "Add a song to a playlist"),
+    ("2", "Change song details (name, singer, genre)"),
+    ("3", "Rename a playlist"),
+    ("4", "Remove a playlist and all of its songs"),
+    ("5", "Remove a song from a playlist"),
+    ("6", "Find duplicated songs across playlists"),
+    ("7", "Sort playlists by name (A→Z)"),
+    ("8", "Sort songs in each playlist by name (A→Z)"),
+    ("9", "Shuffle stored songs in each playlist"),
+    ("10", "Export playlists and songs to a file"),
+    ("11", "Show all playlists and songs"),
     ("12", "Import / download a playlist from a file"),
     ("13", "Create an empty playlist"),
     ("14", "Load the demo library (presentation helper)"),
     ("0", "Sign out"),
 )
+
+#: Export formats offered by option 10, mapped explicitly from the label shown
+#: on screen to the exporter's format key. An explicit mapping avoids parsing
+#: user-facing text, which would break the moment the wording is reworded.
+EXPORT_FORMATS: tuple[tuple[str, str], ...] = (
+    ("Plain text (.txt) — recommended", "text"),
+    ("CSV (.csv)", "csv"),
+    ("JSON (.json)", "json"),
+)
+
+#: File extension used for each export format when suggesting a default path.
+FORMAT_EXTENSIONS: dict[str, str] = {"text": ".txt", "csv": ".csv", "json": ".json"}
 
 #: Menu item used by tests and the demo to request a clean shutdown.
 QUIT_KEY = "q"
@@ -171,17 +184,17 @@ class MusicPlaylistApp:
         """Display the menu and dispatch choices until the user signs out."""
         self._running = True
         handlers: dict[str, Callable[[], None]] = {
-            "1": self._handle_show_all,
-            "2": self._handle_add_song,
-            "3": self._handle_change_song,
-            "4": self._handle_rename_playlist,
-            "5": self._handle_remove_playlist,
-            "6": self._handle_remove_song,
-            "7": self._handle_find_duplicates,
-            "8": self._handle_sort_playlists,
-            "9": self._handle_sort_songs,
-            "10": self._handle_shuffle_songs,
-            "11": self._handle_export,
+            "1": self._handle_add_song,
+            "2": self._handle_change_song,
+            "3": self._handle_rename_playlist,
+            "4": self._handle_remove_playlist,
+            "5": self._handle_remove_song,
+            "6": self._handle_find_duplicates,
+            "7": self._handle_sort_playlists,
+            "8": self._handle_sort_songs,
+            "9": self._handle_shuffle_songs,
+            "10": self._handle_export,
+            "11": self._handle_show_all,
             "12": self._handle_import,
             "13": self._handle_create_playlist,
             "14": self._handle_demo_data,
@@ -189,7 +202,7 @@ class MusicPlaylistApp:
 
         while self._running:
             self._show_menu()
-            choice = self.ui.ask("  Select an option (0-14, q to quit): ").strip().casefold()
+            choice = self.ui.ask("  Select an option (1-14, 0 to sign out): ").strip().casefold()
             if choice in {"0", "q", "quit", "exit"}:
                 self._running = False
                 self.ui.blank()
@@ -260,7 +273,7 @@ class MusicPlaylistApp:
 
     # -- handlers ----------------------------------------------------------
     def _handle_show_all(self) -> None:
-        """Option 1: display every playlist with its songs and totals."""
+        """Option 11: display every playlist with its songs and totals."""
         playlists = self.service.list_playlists()
         self.ui.section("Library contents")
         self.ui.render_library(playlists)
@@ -273,7 +286,7 @@ class MusicPlaylistApp:
             )
 
     def _handle_add_song(self) -> None:
-        """Option 2: add a song (name, singer, genre) to a playlist."""
+        """Option 1: add a song (name, singer, genre) to a playlist."""
         if not self.service.playlist_names():
             playlist_name = self.ui.ask_text("  New playlist name", max_length=60)
             self.service.create_playlist(playlist_name)
@@ -292,7 +305,7 @@ class MusicPlaylistApp:
         self.ui.write_lines(self.ui.render_playlist(self.service.get_playlist(playlist_name)))
 
     def _handle_change_song(self) -> None:
-        """Option 3: edit a song's title, singer and/or genre."""
+        """Option 2: edit a song's title, singer and/or genre."""
         playlist_name = self._choose_playlist()
         reference = self._choose_song_reference(playlist_name)
         song = self.service.get_playlist(playlist_name).songs[
@@ -313,14 +326,14 @@ class MusicPlaylistApp:
         self.ui.write_lines(result.details)
 
     def _handle_rename_playlist(self) -> None:
-        """Option 4: rename a playlist."""
+        """Option 3: rename a playlist."""
         old_name = self._choose_playlist()
         new_name = self.ui.ask_text("  New playlist name", max_length=60)
         result = self.service.rename_playlist(old_name, new_name)
         self.ui.success(result.message)
 
     def _handle_remove_playlist(self) -> None:
-        """Option 5: delete a playlist together with all its songs."""
+        """Option 4: delete a playlist together with all its songs."""
         name = self._choose_playlist()
         playlist = self.service.get_playlist(name)
         if not self.ui.ask_yes_no(
@@ -334,7 +347,7 @@ class MusicPlaylistApp:
         self.ui.write_lines(result.details)
 
     def _handle_remove_song(self) -> None:
-        """Option 6: remove one song from a chosen playlist."""
+        """Option 5: remove one song from a chosen playlist."""
         playlist_name = self._choose_playlist()
         reference = self._choose_song_reference(playlist_name)
         result = self.service.remove_song(playlist_name, reference)
@@ -342,7 +355,7 @@ class MusicPlaylistApp:
         self.ui.write_lines(self.ui.render_playlist(self.service.get_playlist(playlist_name)))
 
     def _handle_find_duplicates(self) -> None:
-        """Option 7: report duplicated songs and the playlists containing them."""
+        """Option 6: report duplicated songs and the playlists containing them."""
         report = self.service.find_duplicates()
         self.ui.section("Duplicate song report")
         if not report.has_duplicates:
@@ -364,13 +377,13 @@ class MusicPlaylistApp:
         self.ui.info("Playlists containing a duplicated song: " + ", ".join(report.playlists))
 
     def _handle_sort_playlists(self) -> None:
-        """Option 8: sort playlists alphabetically by name."""
+        """Option 7: sort playlists alphabetically by name."""
         result = self.service.sort_playlists()
         self.ui.success(result.message)
         self.ui.write_lines(result.details)
 
     def _handle_sort_songs(self) -> None:
-        """Option 9: sort songs by title, in all playlists or just one."""
+        """Option 8: sort songs by title, in all playlists or just one."""
         scope = self.ui.choose(
             "  Sort songs in which playlist?",
             ["All playlists", "One playlist"],
@@ -385,7 +398,7 @@ class MusicPlaylistApp:
             self.ui.write_lines(result.details)
 
     def _handle_shuffle_songs(self) -> None:
-        """Option 10: shuffle song order, in all playlists or just one."""
+        """Option 9: shuffle song order, in all playlists or just one."""
         scope = self.ui.choose(
             "  Shuffle songs in which playlist?",
             ["All playlists", "One playlist"],
@@ -401,7 +414,7 @@ class MusicPlaylistApp:
             self.ui.write_lines(result.details)
 
     def _handle_export(self) -> None:
-        """Option 11: export playlists and songs to a readable text file."""
+        """Option 10: export playlists and songs to a readable text file."""
         names = self.service.playlist_names()
         if not names:
             raise ValidationError("There are no playlists to export.")
@@ -411,13 +424,16 @@ class MusicPlaylistApp:
         )
         playlist_name = None if scope == "All playlists" else self._choose_playlist()
 
-        fmt = self.ui.choose(
-            "  File format",
-            ["Plain text (.txt) — recommended", "CSV (.csv)", "JSON (.json)"],
-        )
-        fmt_key = "text" if fmt.startswith("Plain") else fmt.split("(")[1].strip(". )")
+        fmt_label = self.ui.choose("  File format", [label for label, _ in EXPORT_FORMATS])
+        # Explicit label → format-key mapping; never parse user-facing text.
+        fmt_key = dict(EXPORT_FORMATS)[fmt_label]
 
-        default_path = "exports/playlists.txt" if playlist_name is None else f"exports/{playlist_name}.txt"
+        extension = FORMAT_EXTENSIONS[fmt_key]
+        default_path = (
+            f"exports/playlists{extension}"
+            if playlist_name is None
+            else f"exports/{playlist_name}{extension}"
+        )
         path_text = self.ui.ask_text(
             "  Output file path", default=default_path, max_length=200
         )

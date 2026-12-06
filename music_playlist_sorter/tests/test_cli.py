@@ -45,7 +45,7 @@ class TestCliSmoke:
     def test_full_session_show_and_quit(self):
         result = run_cli(
             ["--ephemeral", "--no-colour"],
-            f"{VALID_USER}\n{VALID_PASSWORD}\n14\n\n1\n\n0\n",
+            f"{VALID_USER}\n{VALID_PASSWORD}\n14\n\n11\n\n0\n",
         )
         assert result.returncode == 0, result.stderr
         assert "Login successful" in result.stdout
@@ -86,7 +86,7 @@ class TestCliPersistence:
         first = run_cli(
             ["--data", str(data), "--no-colour"],
             f"{VALID_USER}\n{VALID_PASSWORD}\n13\nFresh Mix\n\n"
-            "2\nFresh Mix\nAfrica\nToto\nRock\n\n0\n",
+            "1\nFresh Mix\nAfrica\nToto\nRock\n\n0\n",
         )
         assert first.returncode == 0, first.stderr
         assert data.is_file()
@@ -95,9 +95,10 @@ class TestCliPersistence:
         assert document["playlists"][0]["name"] == "Fresh Mix"
         assert document["playlists"][0]["songs"][0]["name"] == "Africa"
 
+        # Option 11 is "Show all playlists and songs" in the renumbered menu.
         second = run_cli(
             ["--data", str(data), "--no-colour"],
-            f"{VALID_USER}\n{VALID_PASSWORD}\n1\n\n0\n",
+            f"{VALID_USER}\n{VALID_PASSWORD}\n11\n\n0\n",
         )
         assert second.returncode == 0
         assert "Fresh Mix" in second.stdout
@@ -112,7 +113,7 @@ class TestCliPersistence:
             ["--data", str(data), "--no-colour"],
             f"{VALID_USER}\n{VALID_PASSWORD}\n"
             f"12\n{sample}\n\n"
-            f"11\n1\n1\n{exported}\n\n0\n",
+            f"10\n1\n1\n{exported}\n\n0\n",
         )
         assert result.returncode == 0, result.stderr
         assert exported.is_file()

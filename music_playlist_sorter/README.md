@@ -43,23 +43,27 @@ Three consecutive failed attempts lock the account for **five minutes**.
 
 ## 2. Menu — mapping to the specification
 
-| Option | Feature                                        | Spec item |
-|-------:|------------------------------------------------|-----------|
-| 1      | Show all playlists and songs                   | display   |
-| 2      | Add a song to a playlist                       | 1         |
-| 3      | Change song details (name, singer, genre)      | 2         |
-| 4      | Rename a playlist                              | 3         |
-| 5      | Remove a playlist **and all its songs**        | 4         |
-| 6      | Remove a song from a playlist                  | 5         |
-| 7      | Find duplicated songs across playlists         | 6         |
-| 8      | Sort playlists by name (A→Z)                   | 7         |
-| 9      | Sort songs in each playlist by name (A→Z)      | 8         |
-| 10     | Shuffle stored songs in each playlist          | 9         |
-| 11     | Export playlists and songs to a file           | 10        |
-| 12     | Import / download a playlist from a file       | intro     |
-| 13     | Create an empty playlist                       | support   |
-| 14     | Load the demo library                          | support   |
-| 0      | Sign out                                       | —         |
+Options **1–10 follow the brief's own numbered task list**, so the screen can be
+cross-checked against the task sheet line by line. Options 11–14 are supporting
+operations.
+
+| Option | Feature                                        | Brief item |
+|-------:|------------------------------------------------|------------|
+| 1      | Add a song to a playlist                       | 1          |
+| 2      | Change song details (name, singer, genre)      | 2          |
+| 3      | Rename a playlist                              | 3          |
+| 4      | Remove a playlist **and all its songs**        | 4          |
+| 5      | Remove a song from a playlist                  | 5          |
+| 6      | Find duplicated songs across playlists         | 6          |
+| 7      | Sort playlists by name (A→Z)                   | 7          |
+| 8      | Sort songs in each playlist by name (A→Z)      | 8          |
+| 9      | Shuffle stored songs in each playlist          | 9          |
+| 10     | Export playlists and songs to a file           | 10         |
+| 11     | Show all playlists and songs                   | display    |
+| 12     | Import / download a playlist from a file       | download   |
+| 13     | Create an empty playlist                       | support    |
+| 14     | Load the demo library                          | support    |
+| 0      | Sign out                                       | —          |
 
 ---
 
@@ -182,7 +186,7 @@ Bundled samples: `samples/road_trip.txt`, `samples/chill_vibes.csv`,
 
 ## 6. Export report
 
-`option 11` previews on screen, then writes a file. Each playlist gets a ruled
+`option 10` previews on screen, then writes a file. Each playlist gets a ruled
 section with a padded, aligned song table, followed by a one-line-per-playlist
 summary exactly as the brief requests:
 
