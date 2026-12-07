@@ -6,7 +6,6 @@ satisfy it, so a marker can verify each claim without hunting.
 Run everything with:
 
 ```bash
-cd music_playlist_sorter
 pip install -r requirements-dev.txt
 python3 -m pytest -q
 ```

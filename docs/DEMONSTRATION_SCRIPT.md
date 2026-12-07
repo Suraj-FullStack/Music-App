@@ -7,7 +7,6 @@ the allotted ten minutes.
 **Before you press record**
 
 ```bash
-cd music_playlist_sorter
 python3 demo/demo_run.py --outdir demo-out     # warms up demo-out/playlists.txt
 python3 -m playlist_sorter --data demo/demo-library.json --no-colour
 ```
