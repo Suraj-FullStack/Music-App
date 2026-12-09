@@ -1,83 +1,81 @@
 # Music Playlist Sorter — Console Edition
 
-A fully tested, object-oriented **console application written in Python** that manages
-music playlists: log in, add / edit / remove songs, rename and delete playlists, detect
-duplicated songs across playlists, sort and shuffle, and import/export readable playlist
-files.
+A **console application written in Python** for managing music playlists: log in, add,
+edit and remove songs, rename and delete playlists, find songs that appear in more than
+one playlist, sort and shuffle, and import or export playlist files.
 
-Built to the coursework brief — 11 required operations, authentication with lock-out,
-OOP design, full source documentation and an automated test suite.
+It is written to the coursework brief: the 11 required operations, authentication with a
+three-attempt lock-out, object-oriented design, documented source code and an automated
+test suite.
 
 | | |
 |---|---|
-| **Language** | Python 3.10+ (no third-party runtime libraries) |
+| **Language** | Python 3.10+ (standard library only) |
 | **Interface** | Console / terminal — text in, text out |
-| **Tests** | 311 automated tests, 92% statement coverage |
-| **Data storage** | A single JSON file (`data/library.json`) |
+| **Tests** | 153 automated tests |
+| **Data storage** | One JSON file (`data/library.json`) |
 
 ---
 
-## Table of contents
+## Contents
 
-1. [What does "console-based" mean?](#1-what-does-console-based-mean)
+1. [What "console-based" means](#1-what-console-based-means)
 2. [What you need installed](#2-what-you-need-installed)
 3. [Setting up on your device](#3-setting-up-on-your-device)
 4. [Running the program](#4-running-the-program)
 5. [Logging in](#5-logging-in)
 6. [The menu explained](#6-the-menu-explained)
 7. [A sample session](#7-a-sample-session)
-8. [Running the automated tests](#8-running-the-automated-tests)
+8. [Running the tests](#8-running-the-tests)
 9. [Where your data is saved](#9-where-your-data-is-saved)
-10. [Project structure](#10-project-structure)
+10. [How the code is organised](#10-how-the-code-is-organised)
 11. [Troubleshooting](#11-troubleshooting)
 
 ---
 
-## 1. What does "console-based" mean?
+## 1. What "console-based" means
 
-This is the part most people find confusing, so it is worth being precise.
+This is the part people usually find confusing, so here it is plainly.
 
-**A console-based program has no windows, no buttons, no clickable menus and no mouse
-input.** It runs *inside a text terminal* — the window where you normally type commands.
-The program and you communicate in two ways only:
+**A console-based program has no windows, no buttons, no mouse.** It runs inside a text
+terminal, and you talk to it in two ways only:
 
-* **The program prints text** to the screen, one line at a time.
-* **You type text** and press **Enter** to answer.
+* **it prints text** to the screen, one line at a time;
+* **you type text** and press **Enter**.
 
-Instead of clicking "Add song", you type `1` and press Enter. Instead of typing into a
-text box, you type the song name at a prompt and press Enter. That is the entire
-interaction model.
+So instead of clicking "Add song", you type `1` and press Enter. Instead of typing into a
+text box, you answer the question the program asks. That is the whole interface.
 
 ```
-  Select an option (1-14, 0 to sign out): 1        ← you type 1, press Enter
-  Playlist name: Workout                           ← program asks
-  Song name: Lose Yourself                         ← you type, press Enter
-  Singer name: Eminem
-  Genre (type) [Unknown]: Hip-Hop
+  Option (1-13, 0 to sign out): 1        <- you type 1 and press Enter
+  New playlist name: Road Trip           <- the program asks, you answer
+  Song name: Africa
+  Singer name: Toto
+  Genre [Unknown]: Rock
 
-  ✔ Added 'Lose Yourself' by Eminem to playlist 'Workout'.
+  [OK] Added 'Africa' by Toto to 'Road Trip'.
 ```
 
 ### Why the brief asks for a console application
 
-The assignment assesses **your programming ability**, not your graphic design. A text
-interface removes layout, styling and event-handling work, so the marks can focus on:
+The marks are for *programming*, not graphic design. A text interface removes layout and
+styling work, so the marks can go on:
 
-* object-oriented design (classes, methods, separation of concerns),
-* correct business logic (duplicate detection, sorting, validation),
-* error handling and input validation,
-* and automated testing.
+* object-oriented design — classes, methods, sensible responsibilities;
+* correct logic — duplicate detection, sorting, validation;
+* error handling;
+* automated testing.
 
-Console programs are also *testable*: text can be fed in and text checked out
-automatically, which is exactly what the 311 tests in this project do.
+Text interfaces are also easy to test automatically: text goes in, text comes out. That is
+exactly how the 153 tests in this project work.
 
-### How to open a terminal
+### Opening a terminal
 
 | System | How to open a terminal |
 |---|---|
-| **Windows** | Press `Win`, type `cmd` (or `PowerShell`), press Enter |
-| **macOS** | Press `Cmd + Space`, type `Terminal`, press Enter |
-| **Linux** | `Ctrl + Alt + T`, or search "Terminal" in your app menu |
+| **Windows** | Press `Win`, type `cmd`, press Enter (or search `PowerShell`) |
+| **macOS** | `Cmd + Space`, type `Terminal`, press Enter |
+| **Linux** | `Ctrl + Alt + T`, or search "Terminal" |
 
 Everything below is typed into that window.
 
@@ -85,10 +83,10 @@ Everything below is typed into that window.
 
 ## 2. What you need installed
 
-**Python 3.10 or newer.** That is the only requirement to *run* the program.
+**Python 3.10 or newer.** That is all you need to *run* the program — it imports nothing
+outside the standard library, so no `pip install` is required.
 
-The application imports nothing outside Python's standard library — no `pip install` is
-needed to use it. `pytest` is only needed if you want to run the test suite.
+`pytest` is only needed to run the test suite.
 
 Check your version:
 
@@ -97,41 +95,38 @@ python3 --version      # macOS / Linux
 python --version       # Windows
 ```
 
-You want to see `Python 3.10.x` or higher. If the command is not found, or shows 3.9 or
-lower, install from <https://www.python.org/downloads/>.
+You should see `Python 3.10` or higher. If not, install it from
+<https://www.python.org/downloads/>.
 
-> **Windows note:** during installation, tick **"Add python.exe to PATH"** on the first
-> installer screen. If you miss it, re-run the installer and choose *Modify*.
+> **Windows:** on the first installer screen, tick **"Add python.exe to PATH"**. If you
+> missed it, re-run the installer and choose *Modify*.
 
 ---
 
 ## 3. Setting up on your device
 
-### Step 1 — Get the code
+### Step 1 — get the code
 
-**Option A: clone with git** (recommended if you have git)
+**With git:**
 
 ```bash
 git clone https://github.com/Suraj-FullStack/Music-App.git
 cd Music-App
 ```
 
-**Option B: download the ZIP** — open the repository page on GitHub, click the green
-**Code** button → **Download ZIP**, then extract it. Open a terminal *inside* the
-extracted folder.
+**Or download the ZIP:** on the GitHub page click **Code → Download ZIP**, extract it, then
+open a terminal inside that folder.
 
-Verify you are in the right place — you should see `playlist_sorter` and `tests` in the
-listing:
+Check you are in the right place — you should see `playlist_sorter` and `tests`:
 
 ```bash
-ls          # macOS / Linux
-dir         # Windows
+ls      # macOS / Linux
+dir     # Windows
 ```
 
-### Step 2 — (Optional) create a virtual environment
+### Step 2 — (optional) create a virtual environment
 
-A virtual environment keeps this project's packages separate from everything else on your
-machine. It is good practice, and takes ten seconds.
+This keeps the project's packages separate from the rest of your machine.
 
 **macOS / Linux**
 
@@ -154,45 +149,43 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 ```
 
-Your prompt will gain a `(.venv)` prefix. That means it worked.
+Your prompt now starts with `(.venv)`, which means it worked.
 
-If PowerShell refuses with *"running scripts is disabled"*, run this once and retry:
+If PowerShell complains that *"running scripts is disabled"*, run this once and try again:
 
 ```powershell
 Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 ```
 
-### Step 3 — (Optional) install the test dependency
+### Step 3 — (optional) install the test tool
 
-Only needed to run the test suite. The application itself needs nothing.
+Only needed for the tests. The program itself needs nothing.
 
 ```bash
 pip install -r requirements-dev.txt
 ```
 
-That installs `pytest` and the optional `pytest-cov` coverage reporter.
-
-### Step 4 — Confirm the setup works
+### Step 4 — check everything works
 
 ```bash
 python3 -m pytest -q
 ```
 
-Expected result:
+You should see:
 
 ```
-311 passed in 5.43s
+153 passed in 0.59s
 ```
 
 > On Windows use `python -m pytest -q` if `python3` is not recognised.
 
-If you see 311 passing tests, everything is wired correctly and you can run the app.
+If the tests pass, the program is ready to run.
 
 ---
 
 ## 4. Running the program
 
-From the project root (the folder containing `playlist_sorter/`):
+From the project folder (the one containing `playlist_sorter/`):
 
 ```bash
 python3 -m playlist_sorter
@@ -204,44 +197,50 @@ On Windows, if `python3` is not found:
 python -m playlist_sorter
 ```
 
-### Useful options
+### Options
 
 | Command | What it does |
 |---|---|
-| `python3 -m playlist_sorter` | Normal run — saves to `data/library.json` |
-| `python3 -m playlist_sorter --ephemeral` | Runs in memory only; **nothing is saved** (great for experimenting) |
-| `python3 -m playlist_sorter --no-colour` | Turns off colour — **use this when screen-recording** your demo |
-| `python3 -m playlist_sorter --data my-lib.json` | Uses a different data file |
-| `python3 -m playlist_sorter --help` | Lists all options |
+| `python3 -m playlist_sorter` | Normal run, saving to `data/library.json` |
+| `python3 -m playlist_sorter --no-colour` | No colours — **use this when recording your demo** |
+| `python3 -m playlist_sorter --data my-lib.json` | Use a different data file |
+| `python3 -m playlist_sorter --help` | List the options |
 
-### Demo library in one keystroke
+### A ready-made library for the demo
 
-Once inside the program, choose option **14** to load a ready-made library of 4 playlists
-and 18 songs. It deliberately contains two duplicated songs, so option **6** has something
-interesting to report immediately.
+The quickest way to show the program working is to import the sample file:
+
+```
+Option (1-13, 0 to sign out): 12
+File path: samples/road_trip.txt
+```
+
+That gives you three playlists with a dozen songs in a single step, so options 6, 7, 8, 9
+and 10 all have something to work on immediately.
 
 ---
 
 ## 5. Logging in
 
-The specification fixes one account:
+The brief fixes one account:
 
 | Username | Password |
 |---|---|
 | `user123` | `Givemetheykey123` |
 
-* Three consecutive failures **lock the account for five minutes** — the program reports
-  this and exits.
-* The password is never stored in plain text. Only a **PBKDF2-HMAC-SHA256** digest
-  (120 000 iterations) is kept, and it is compared in constant time.
-* On a real terminal the password is **not echoed** as you type (`getpass`).
+* A wrong username or password prints a message and asks again.
+* After **three** failed attempts the account is **locked for five minutes**. The program
+  says so and stops, exactly as the brief allows for.
+* The password is never written in the source code. Only its SHA-256 **hash** is stored
+  (see `playlist_sorter/auth.py`), and the hash of what you type is compared with it.
+* On a real terminal the password is **not shown** as you type.
 
 ---
 
 ## 6. The menu explained
 
-Options **1–10 follow the specification's own numbered task list**, so you can check the
-screen against the assignment brief line by line.
+Options **1–10 are the ten operations from the brief, in the brief's own order**, so the
+screen can be checked against the task sheet line by line.
 
 | Option | Feature | Brief item |
 |---:|---|---|
@@ -251,273 +250,236 @@ screen against the assignment brief line by line.
 | 4 | Remove a playlist **and all its songs** | 4 |
 | 5 | Remove a song from a playlist | 5 |
 | 6 | Find duplicated songs across playlists | 6 |
-| 7 | Sort playlists by name (A→Z) | 7 |
-| 8 | Sort songs in each playlist by name (A→Z) | 8 |
-| 9 | Shuffle stored songs in each playlist | 9 |
+| 7 | Sort playlists by name (A–Z) | 7 |
+| 8 | Sort songs in each playlist by name (A–Z) | 8 |
+| 9 | Shuffle the stored songs in each playlist | 9 |
 | 10 | Export playlists and songs to a file | 10 |
 | 11 | Show all playlists and songs | display |
-| 12 | Import / download a playlist from a file | download |
+| 12 | Import (download) a playlist from a file | download |
 | 13 | Create an empty playlist | support |
-| 14 | Load the demo library | support |
 | 0 | Sign out | — |
 
-### Tips for using the menu
+### Using the menu
 
-* **You can type a playlist's number instead of its name.** When the program lists
-  `Existing playlists: Road Trip, Chill Vibes, ...`, typing `2` picks *Chill Vibes*.
-* **Songs can be selected three ways:** by number (`2`), by exact title (`Africa`), or as
-  `Title by Singer` (`Africa by Toto`). The last form matters when two artists covered the
-  same song.
-* **Press Enter to keep a value.** When editing a song, a blank answer leaves that field
-  unchanged.
-* **Every mistake is recoverable.** A typo prints a message and re-asks; it never crashes
-  the program or loses your data.
+* **Type a number instead of a name.** When it lists the playlists, typing `2` picks the
+  second one.
+* **Choose a song three ways:** by number (`2`), by name (`Africa`), or as
+  `Africa by Toto` when two artists have covered the same song.
+* **Press Enter to keep a value** when editing a song.
+* **Mistakes are safe.** A typo prints a message and asks again; it never crashes or loses
+  data.
 * **`0` or `q`** signs out.
 
 ---
 
 ## 7. A sample session
 
-Reading this is the fastest way to understand the console interaction model.
-
 ```
   Username: user123
-  Password:            ← nothing appears while typing (password hidden)
+  Password:                  <- nothing appears while typing
 
-  ✔ Welcome, user123. Login successful at 2026-01-12 10:14:02 UTC.
+  [OK] Welcome, user123.
 
+==========================================================================
+  MUSIC PLAYLIST SORTER  (console edition)
+==========================================================================
+  Signed in as user123   playlists: 3 | songs: 12 | repeated songs: 1
+==========================================================================
     1. Add a song to a playlist
     2. Change song details (name, singer, genre)
     ...
-   14. Load the demo library (presentation helper)
+   13. Create an empty playlist
     0. Sign out
+--------------------------------------------------------------------------
+  Option (1-13, 0 to sign out): 6
 
-  Select an option (1-14, 0 to sign out): 14
+-- Duplicated songs ------------------------------------------------------
+  [!] Found 1 repeated song.
 
-  ✔ Loaded demo library: Road Trip, Chill Vibes, Late Night Drive, Workout.
+  Africa by Toto
+      playlist 'Road Trip', song 2
+      playlist 'Chill Vibes', song 1
 
-  Select an option (1-14, 0 to sign out): 6
+  Playlists containing a repeated song: Road Trip, Chill Vibes
 
-── Duplicate song report ────────────────────────────────────────────────
-  ⚠ Found 2 duplicated songs across 2 playlists: Late Night Drive, Road Trip.
-
-  1. Africa — Toto  (2 playlists)
-       • playlist 'Road Trip', song #4
-       • playlist 'Late Night Drive', song #5
-  2. Bohemian Rhapsody — Queen  (2 playlists)
-       • playlist 'Road Trip', song #1
-       • playlist 'Late Night Drive', song #2
-
-  ℹ Playlists containing a duplicated song: Late Night Drive, Road Trip
-
-  Select an option (1-14, 0 to sign out): 10
-
-  Export what?
-  1. All playlists
-  2. One playlist
-  Export what?: 1
-  File format:
-  1. Plain text (.txt) — recommended
-  2. CSV (.csv)
-  3. JSON (.json)
-  File format: 1
-  Output file path [exports/playlists.txt]:
-
-  ✔ Exported to 'exports/playlists.txt' (text format).
-
-  Select an option (1-14, 0 to sign out): 0
-
-  ℹ Signed out. Goodbye!
+  Option (1-13, 0 to sign out): 0
+  Signed out. Goodbye!
 ```
 
-The exported file is designed to be read by a human — an aligned table per playlist, then
-a one-line summary as the brief requires:
+Option 10 writes a file that is meant to be read by a person — a table per playlist, then
+a one-line summary per playlist as the brief asks:
 
 ```
-==============================================================================
- MUSIC PLAYLIST SORTER — PLAYLIST EXPORT
-==============================================================================
- Generated  : 2026-01-12 10:15:33 UTC
- Playlists  : 1
- Songs      : 2
+==========================================================================
+ MUSIC PLAYLIST SORTER - PLAYLIST EXPORT
+==========================================================================
+ Generated : 2026-12-09 04:42:31
+ Playlists : 1
+ Songs     : 2
 
-------------------------------------------------------------------------------
- PLAYLIST 1/1 : Road Trip
-------------------------------------------------------------------------------
-    #  SONG                              SINGER                  GENRE
-  ---  --------------------------------  ----------------------  -------------
-    1  Bohemian Rhapsody                 Queen                   Rock
-    2  Africa                            Toto                    Rock
+--------------------------------------------------------------------------
+ PLAYLIST 1/1: Road Trip
+ 2 songs
+--------------------------------------------------------------------------
+    #  SONG                            SINGER                GENRE
+  -----------------------------------------------------------------------
+    1  Bohemian Rhapsody               Queen                 Rock
+    2  Africa                          Toto                  Rock
 
-==============================================================================
- SUMMARY — each line is one playlist
-==============================================================================
-Road Trip: Bohemian Rhapsody — Queen, Africa — Toto
+==========================================================================
+ SUMMARY - one line per playlist
+==========================================================================
+Road Trip: Bohemian Rhapsody, Africa
+==========================================================================
 ```
 
 ---
 
-## 8. Running the automated tests
+## 8. Running the tests
 
 ```bash
-python3 -m pytest                    # run everything
-python3 -m pytest -v                 # one line per test name
-python3 -m pytest tests/test_auth.py # one file
-python3 -m pytest -k duplicate       # only tests whose name matches "duplicate"
+python3 -m pytest                     # run everything
+python3 -m pytest -v                  # one line per test
+python3 -m pytest tests/test_models.py # one file
+python3 -m pytest -k duplicate        # tests with "duplicate" in the name
 ```
 
-With coverage (requires `pytest-cov`):
+**Current result: 153 passed.**
 
-```bash
-python3 -m pytest --cov=playlist_sorter --cov-report=term-missing
-```
-
-**Current result: 311 passed, 92% statement coverage.**
-
-| Test file | Tests | Covers |
+| Test file | Tests | What it covers |
 |---|---:|---|
-| `tests/test_utils.py` | 23 | Normalisation, natural sorting, padding |
-| `tests/test_models.py` | 49 | Field validation, duplicate rules, library invariants |
-| `tests/test_auth.py` | 20 | Credentials, attempt counting, lock-out timing |
-| `tests/test_storage.py` | 17 | JSON round-trips, atomic writes, corruption recovery |
-| `tests/test_import_export.py` | 49 | Text / CSV / JSON import + report layout |
-| `tests/test_services.py` | 87 | **One test class per specification feature** |
-| `tests/test_app_flows.py` | 56 | End-to-end: scripted keystrokes → real output |
-| `tests/test_cli.py` | 10 | `python -m playlist_sorter` as a real subprocess |
+| `tests/test_utils.py` | 10 | Tidying text, natural sorting, padding |
+| `tests/test_models.py` | 45 | Songs, playlists, duplicates, library rules |
+| `tests/test_auth.py` | 13 | Password hashing, attempt counting, the 5-minute lock |
+| `tests/test_storage.py` | 10 | Saving and loading JSON, backups, broken files |
+| `tests/test_io.py` | 29 | Text / CSV / JSON import and the export report |
+| `tests/test_app.py` | 39 | The whole menu, driven by scripted answers |
+| `tests/test_cli.py` | 7 | `python -m playlist_sorter` as a real program |
+
+The brief asks for at least five features to be tested automatically; every option in the
+menu has several tests, including the login lock-out and the duplicate report.
 
 ---
 
 ## 9. Where your data is saved
 
-By default the library is stored in **`data/library.json`** — created automatically the
-first time you change something. You can open it in any text editor; it is deliberately
-readable:
+The library is stored in **`data/library.json`**, created the first time you change
+something. It is deliberately readable:
 
 ```json
 {
-  "schema_version": 1,
-  "saved_at": "2026-01-12 10:15:33",
   "playlists": [
     {
       "name": "Road Trip",
+      "created": "2026-12-09 04:42:31",
+      "updated": "2026-12-09 04:42:31",
       "songs": [
-        { "name": "Africa", "singer": "Toto", "genre": "Rock" }
+        {
+          "name": "Africa",
+          "singer": "Toto",
+          "genre": "Rock",
+          "song_id": "3f9a1c7d"
+        }
       ]
     }
   ]
 }
 ```
 
-Safety measures worth knowing:
+Two safeguards are worth knowing:
 
-* Writes are **atomic** — data goes to a temporary file first, then replaces the original,
-  so a crash cannot leave a half-written library.
-* The previous version is kept as **`data/library.json.bak`**.
-* If the file is ever corrupted it is renamed to
-  `data/library.json.invalid-json-<timestamp>` — **never silently deleted**.
+* The file is written to a temporary file first and then swapped in, so a crash cannot
+  leave half a library behind.
+* The previous version is kept as `data/library.json.bak`. If the file is ever damaged it
+  is renamed to `data/library.json.broken` rather than deleted.
 
-To wipe everything and start fresh, just delete `data/library.json`.
+To start again, delete `data/library.json`.
 
 ---
 
-## 10. Project structure
+## 10. How the code is organised
 
 ```
 Music-App/
-├── playlist_sorter/          # the application package
-│   ├── __init__.py           # public API and package overview
-│   ├── __main__.py           # enables `python -m playlist_sorter`
-│   ├── app.py                # login screen + numbered menu
-│   ├── auth.py               # PBKDF2 credentials + lock-out state machine
-│   ├── clock.py              # real vs manual clock (makes time testable)
-│   ├── console.py            # colours, tables, validated prompts
-│   ├── demo_data.py          # realistic demo library
-│   ├── errors.py             # exception hierarchy
-│   ├── fileio.py             # import parsers + export reports
-│   ├── models.py             # Song / Playlist / Library domain model
-│   ├── services.py           # one method per menu option
-│   ├── storage.py            # atomic JSON persistence
-│   └── utils.py              # pure helpers (normalise, natural sort, pad)
-├── tests/                    # 311 automated tests
-├── samples/                  # example import files (.txt, .csv, .json)
-├── demo/demo_run.py          # narrated demonstration runner
-├── docs/                     # demo script + marking-scheme evidence map
-├── data/                     # library.json lives here at runtime
-├── pyproject.toml            # project metadata + pytest configuration
-├── requirements-dev.txt      # pytest (test-only dependency)
+├── playlist_sorter/          # the program
+│   ├── __init__.py           # what the package provides
+│   ├── __main__.py           # lets you run `python -m playlist_sorter`
+│   ├── app.py                # login screen and the numbered menu
+│   ├── auth.py               # password checking and the lock-out
+│   ├── models.py             # Song, Playlist, Library — the data and the rules
+│   ├── storage.py            # saving to and loading from JSON
+│   ├── fileio.py             # importing files, building the export report
+│   ├── ui.py                 # printing to the screen, asking questions
+│   ├── utils.py              # small helpers used in several places
+│   └── errors.py             # the errors the program raises on purpose
+├── tests/                    # 153 automated tests
+├── samples/                  # example files to import
+├── demo/demo_run.py          # a narrated demonstration you can record
+├── docs/                     # demonstration script, marking-scheme notes
+├── data/                     # library.json is created here at run time
+├── pyproject.toml            # project details and test settings
+├── requirements-dev.txt      # pytest (tests only)
 └── README.md
 ```
 
-### Why the code is split like this
-
-Each layer only talks to the layer beneath it:
+Each module has one job, and they are used in one direction only:
 
 ```
-  app.py        the menu and screen  ── asks questions, shows answers
-      │
-  services.py   one method per menu option ── "the verbs"
-      │
-  models.py     Song / Playlist / Library ── "the rules"
-      │
-  storage.py    save and load JSON
+  app.py     the menu: asks questions, calls the right feature
+     |
+  models.py  Song / Playlist / Library: the data and the rules
+     |
+  storage.py and fileio.py: saving, loading, import and export
 ```
 
-This means the music rules can be tested without a terminal, and the terminal can be
-tested without touching real files — which is why full menu flows can be tested
-automatically.
+`app.py` never decides whether a song is a duplicate — `Library` does that. `models.py`
+never prints anything — `ui.py` does that. Keeping it that way is what makes the rules
+testable without a keyboard, and the screen testable without real files.
 
 ---
 
 ## 11. Troubleshooting
 
-**`python3: command not found` (Windows)**
-Use `python` instead of `python3`. Still failing? Python is not on your PATH — re-run the
-installer, choose *Modify*, and tick **Add python.exe to PATH**.
+**`python3: command not found` (Windows)** — use `python` instead. If that fails too,
+Python is not on your PATH: re-run the installer, choose *Modify*, and tick
+**Add python.exe to PATH**.
 
-**`No module named playlist_sorter`**
-You are in the wrong folder. `cd` into the project root — the one that directly contains
-the `playlist_sorter` folder — and try again.
+**`No module named playlist_sorter`** — you are in the wrong folder. `cd` into the one
+that directly contains the `playlist_sorter` folder.
 
-**`No module named pytest`**
-Install the test dependency: `pip install -r requirements-dev.txt`. The application itself
+**`No module named pytest`** — `pip install -r requirements-dev.txt`. The program itself
 does not need it.
 
-**Colour codes appear as `←[36m` gibberish**
-Your terminal does not support ANSI colour. Run with `--no-colour`.
+**Strange characters like `←[36m`** — your terminal does not support colour. Run with
+`--no-colour`.
 
-**"Account locked" and I want to try again**
-That is the required 5-minute lock after three failed logins. Close the program, wait five
-minutes, and run it again. (The lock is in memory, so restarting the program also clears
-it.)
+**"Account locked"** — that is the required five-minute lock after three failed logins.
+Close the program, wait, and run it again.
 
-**The password I type shows nothing**
-That is correct — it is hidden on purpose. Type it and press Enter.
-
-**I want a clean slate for testing**
-Either delete `data/library.json`, or run with `--ephemeral` so nothing is saved at all.
+**The password does not appear as I type** — it is hidden on purpose. Type it and press
+Enter.
 
 ---
 
-## Further documentation
+## More documentation
 
-* **[docs/MARKING_SCHEME.md](docs/MARKING_SCHEME.md)** — maps every marking criterion to
-  the exact code and tests that satisfy it.
-* **[docs/DEMONSTRATION_SCRIPT.md](docs/DEMONSTRATION_SCRIPT.md)** — a timed,
-  word-for-word script for the 10-minute recorded presentation, including the required
-  critical reflection on strengths and weaknesses.
-* **`python3 demo/demo_run.py`** — generates that whole demonstration unattended.
+* **[docs/MARKING_SCHEME.md](docs/MARKING_SCHEME.md)** — which part of the code and tests
+  covers each marking criterion.
+* **[docs/DEMONSTRATION_SCRIPT.md](docs/DEMONSTRATION_SCRIPT.md)** — a timed script for
+  the recorded demonstration, including the reflection on strengths and weaknesses.
+* **`python3 demo/demo_run.py`** — runs the whole demonstration for you.
 
 ---
 
 ## Known limitations
 
-Stated openly, as required by the critical-reflection component:
+Stated openly, as the reflection part of the assignment expects:
 
-1. **A single fixed account**, exactly as the brief specifies. A real product would need a
-   user table with a per-user random salt.
-2. **JSON storage** suits a single-user console tool but would not survive concurrent
-   writers; a database would be the next step.
-3. **No audio playback** — the system manages metadata, not media files.
-4. **The lock-out is in memory**, so restarting the program clears it. The brief allows a
-   message-only lock; persisting it would be a small change to `storage.py`.
-5. **No undo** — destructive actions ask for confirmation instead.
+1. **One fixed account**, as the brief specifies. A real product would need a user table
+   and a per-user random salt.
+2. **A JSON file** suits a single-user console program, but two copies of the program
+   running at once could overwrite each other. A database would be the next step.
+3. **No audio playback** — the program manages song details, not music files.
+4. **The lock-out is held in memory**, so restarting the program clears it. The brief
+   allows this; saving the lock time in the data file would be a small change.
+5. **No undo** — actions that delete things ask for confirmation first.

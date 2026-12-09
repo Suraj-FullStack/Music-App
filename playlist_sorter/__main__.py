@@ -1,10 +1,8 @@
-"""Allow ``python -m playlist_sorter`` to launch the console application."""
-
-from __future__ import annotations
+"""Lets the program be started with ``python -m playlist_sorter``."""
 
 import sys
 
 from .app import main
 
-if __name__ == "__main__":  # pragma: no cover - exercised by manual runs
+if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

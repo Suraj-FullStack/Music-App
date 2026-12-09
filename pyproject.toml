@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "music-playlist-sorter"
 version = "1.0.0"
-description = "Console-based music playlist sorter with authentication, persistence and 175+ automated tests."
+description = "Console-based music playlist sorter with authentication, JSON persistence and 153 automated tests."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }

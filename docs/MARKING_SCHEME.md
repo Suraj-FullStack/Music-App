@@ -1,7 +1,7 @@
 # Evidence map against the marking scheme
 
-This document maps every marking criterion to the exact code and tests that
-satisfy it, so a marker can verify each claim without hunting.
+Every marking criterion, with the code and the tests that satisfy it, so each claim can be
+checked quickly.
 
 Run everything with:
 
@@ -10,177 +10,151 @@ pip install -r requirements-dev.txt
 python3 -m pytest -q
 ```
 
-Result: **311 passed** · 92% statement coverage (`--cov=playlist_sorter`).
+Result: **153 passed**.
 
 ---
 
-## Criterion 1 — User authentication (5%) → target: *Perfect*
+## 1. User authentication (5%)
 
-**Requirement:** prompt for username/password; accept `user123` /
-`Givemetheykey123`; otherwise re-request; limit to three failed attempts and lock
-for five minutes.
+**Requirement:** ask for a username and password; accept `user123` / `Givemetheykey123`;
+ask again if they are wrong; allow three attempts, then lock for five minutes.
 
-| Requirement | Implementation | Tests |
+| Requirement | Where | Test |
 |---|---|---|
-| Prompt for credentials | `app.py::_login_screen`, `_read_password` (uses `getpass` on a real TTY) | `test_app_flows.py::TestLoginScreen::test_valid_credentials_grant_access_and_show_menu` |
-| Exact credentials accepted | `auth.py::verify_username`, `verify_password` | `test_auth.py::TestCredentialPrimitives::test_verify_password_accepts_only_the_exact_password` |
-| Invalid credentials re-prompt | `app.py` loop `continue`s after `AuthenticationError` | `test_wrong_password_allows_retry_then_success` |
-| Three failures lock 5 minutes | `auth.py::LoginManager._register_failure`, `lock_remaining_seconds` | `test_three_failures_lock_the_account`, `test_lock_expires_after_five_minutes` |
-| Locked account refuses valid creds | `authenticate` raises `AccountLockedError` | `test_locked_account_rejects_even_correct_credentials` |
-| Menu only after login | `run()` returns `False` from `_login_screen` when locked | `test_three_failures_lock_the_account_and_exit` (asserts menu never printed) |
+| Ask for the details | `app.py` → `login_screen` | `test_the_right_details_bring_up_the_menu` |
+| Accept the right details | `auth.py` → `Login.attempt` | `test_correct_details_sign_the_user_in` |
+| Ask again after a mistake | the `while` loop in `login_screen` | `test_a_wrong_password_asks_again` |
+| Three failures lock the account | `Login._failed` | `test_three_failures_lock_the_account` |
+| The lock lasts five minutes | `Login.seconds_locked`, `LOCK_MINUTES` | `test_the_lock_lasts_five_minutes` |
+| A locked account refuses even the right password | `Login.attempt` checks the lock first | `test_a_locked_account_rejects_even_the_right_password` |
+| The menu only appears after signing in | `run()` returns 1 when the login fails | `test_three_wrong_attempts_lock_the_account` |
 
-**Beyond the minimum:** the password is never stored in plain text — only a
-PBKDF2-HMAC-SHA256 digest (120 000 iterations) with an `hmac.compare_digest`
-comparison. Every attempt is recorded in an audit trail (`LoginManager.history`),
-which is displayed in the demo and asserted in `test_audit_trail_records_every_attempt_in_order`.
-
----
-
-## Criterion 2 — Use of OOP methods (5%) → target: *Extensive and perfect*
-
-**Requirement:** functions that break down large tasks; classes that modularise
-the system.
-
-| Mechanic | Where | Count |
-|---|---|---|
-| Classes | `Song`, `Playlist`, `Library`, `SongOccurrence`, `DuplicateGroup`, `LoginManager`, `LoginAttempt`, `JsonStorage`, `MemoryStorage`, `PlaylistService`, `OperationResult`, `DuplicateReport`, `PlaylistExporter`, `PlaylistImporter`, `ImportReport`, `ImportIssue`, `MergeResult`, `ConsoleUI`, `MusicPlaylistApp`, `SystemClock`, `ManualClock` | 21 |
-| Dataclasses | `Song`, `Playlist`, `LoginAttempt`, `ImportIssue`, `ImportReport`, `MergeResult`, `OperationResult`, `DuplicateReport` | 8 |
-| Inheritance | 9-class exception hierarchy rooted at `PlaylistSorterError` | — |
-| Composition | `PlaylistService` *has-a* storage + clock + rng; `MusicPlaylistApp` *has-a* service + login + ui | — |
-| Encapsulation | `Library._playlists` private dict; `PlaylistService._commit()` | — |
-| Properties | `Song.comparison_key`, `Playlist.normalised_name`, `Library.total_songs`, `LoginManager.remaining_attempts`, `OperationResult.__str__` | — |
-| Dunder protocols | `__len__`, `__iter__`, `__bool__`, `__str__` on domain objects | — |
-| Classmethods | `Song.from_dict`, `Playlist.from_dict`, `Library.from_dict`, `PlaylistService.in_memory` | — |
-| Staticmethods | `PlaylistExporter._rule`, `format_seconds_as_clock` | — |
-| Dependency injection | clock, rng, storage, output/input callables | — |
-| Protocols | `Clock` protocol with `SystemClock` / `ManualClock` implementations | — |
-| Enumerated constants | `MENU_ITEMS`, `GENRE_SUGGESTIONS`, `MAX_FAILED_ATTEMPTS`, `SCHEMA_VERSION` | — |
-
-Named functions/methods: **180+**, each with a single responsibility. The menu
-handler pattern (`_handle_show_all`, `_handle_add_song`, …) is a textbook example
-of decomposing a large task into small named units.
-
-```bash
-grep -c "def " playlist_sorter/*.py     # methods per module
-```
+The password itself is never in the source code — only its SHA-256 hash is stored, and the
+hash of what the user types is compared against it.
 
 ---
 
-## Criterion 3 — Source code documentation (5%) → target: *Extensive and perfect*
+## 2. Use of OOP (5%)
 
-| Documentation type | Example |
+**Requirement:** functions that break a large task into small steps; classes that split the
+system into parts.
+
+| Idea | Where |
 |---|---|
-| Module docstrings explaining purpose + design | `storage.py` (four protection mechanisms), `fileio.py` (full text grammar) |
-| Class docstrings with parameters/returns | Every class in `models.py`, `services.py`, `console.py` |
-| Method docstrings, numpydoc style | `Parameters` / `Returns` / `Raises` on every public method |
-| Inline comments for non-obvious logic | `_quarantine()` explainer, atomic-write justification, `os.replace` rationale |
-| Complex-expression comments | natural-sort chunk kinds, `display_width` wide-char handling |
-| Rationale for design decisions | "why a fixed salt", "why JSON not a database", "why `dir=` on the temp file" |
-| Docstring examples | `ManualClock.advance` shows doctest-style usage |
-| Type hints throughout | `from __future__ import annotations`, full signatures |
+| Classes | `Song`, `Playlist`, `Library`, `Duplicate`, `Login`, `JsonStorage`, `Console`, `MusicPlaylistApp` |
+| Inheritance | `ValidationError`, `NotFoundError`, `FileError`, `AuthError` all inherit from `PlaylistError` |
+| Composition | `MusicPlaylistApp` *has* a `Library`, a `Login`, a `Console` and a `JsonStorage` |
+| Encapsulation | `Library._items` is private; `Playlist.add_song` keeps the rules |
+| Properties | `Song.key`, `Playlist.key`, `Library.playlists`, `Library.song_count`, `Duplicate.playlists` |
+| Special methods | `__len__` and `__iter__` on `Playlist` and `Library` |
+| Class methods | `Song.from_dict`, `Playlist.from_dict`, `Library.from_dict` |
+| Passing objects in | the storage, login, console and random generator are all parameters, so tests can replace them |
+| Constants | `MENU`, `GENRES`, `MAX_TEXT`, `MAX_ATTEMPTS`, `EXPORT_FORMATS` |
 
-Every one of the 12 modules opens with a multi-paragraph docstring stating what
-it does, why it is separated, and what invariants it enforces.
+Each menu option is its own method (`add_song`, `change_song`, …), so one large job — the
+menu — is broken into twelve short, named pieces.
 
----
-
-## Criterion 4 — System features (40%) → target: *All implemented to a very high standard*
-
-| # | Required operation | Method | Test class |
-|---|---|---|---|
-| 1 | Add song (name, singer, genre) | `PlaylistService.add_song` | `TestAddSong` (7 tests) |
-| 2 | Change song details | `PlaylistService.change_song` | `TestChangeSong` (8 tests) |
-| 3 | Rename playlist | `PlaylistService.rename_playlist` | `TestRenamePlaylist` (5 tests) |
-| 4 | Remove playlist + all songs | `PlaylistService.remove_playlist` | `TestRemovePlaylist` (4 tests) |
-| 5 | Remove song (playlist + song) | `PlaylistService.remove_song` | `TestRemoveSong` (7 tests) |
-| 6 | Identify duplicated songs, list playlists | `find_duplicates` → `DuplicateReport` | `TestFindDuplicates` (8 tests) |
-| 7 | Sort playlists by name ascending | `sort_playlists` | `TestSortPlaylists` (5 tests) |
-| 8 | Sort songs in each playlist | `sort_songs` | `TestSortSongs` (5 tests) |
-| 9 | Shuffle songs in each playlist | `shuffle_songs` | `TestShuffleSongs` (6 tests) |
-| 10 | Export playlists + songs, readable | `export_to_file` / `PlaylistExporter` | `TestExport` (8 tests) |
-| 11 | Menu interface | `MENU_ITEMS` + `_menu_loop` | `TestMenuDispatch` (all 14 options listed) |
-| — | Download/import from file | `import_from_file` | `TestImport` (7 tests) |
-| 12 | Automated testing | 311 tests | whole `tests/` tree |
-
-Every feature is additionally driven **through the real console prompts** in
-`tests/test_app_flows.py::TestFeatureFlows` — 22 end-to-end tests that type
-keystrokes and assert on rendered output.
-
-Feature quality notes:
-
-* **Duplicate detection** matches case- and punctuation-insensitively
-  (`(title, singer)` normalised key), reports the playlist name *and* 1-based
-  position of every occurrence, and handles a song appearing in three or more
-  playlists as a single group.
-* **Export** produces an aligned table per playlist plus the required
-  "playlist name followed by the list of songs" summary line, and also offers CSV
-  and JSON.
-* **Sorting** is natural (`Track 2` before `Track 10`), case-insensitive, and
-  ignores leading articles.
-* **Every destructive action** (remove playlist) asks for confirmation.
-* **Every error path** produces a friendly message listing valid alternatives
-  (e.g. a missing playlist lists the available playlists).
-
----
-
-## Criterion 5 — System testing (10%) → target: *Perfect and comprehensive*
-
-```
-tests/test_utils.py          23   pure helpers
-tests/test_models.py         49   domain invariants
-tests/test_auth.py           20   credentials + lock-out
-tests/test_storage.py        17   persistence + corruption recovery
-tests/test_import_export.py  49   three formats + report layout
-tests/test_services.py       87   one class per feature
-tests/test_app_flows.py      56   scripted end-to-end console flows
-tests/test_cli.py            10   subprocess integration
-                            ---
-                            311   total, 92% statement coverage
-```
-
-Techniques evidenced:
-
-1. **Unit tests** for pure functions and model rules.
-2. **Parametrised tests** (`@pytest.mark.parametrize`) across input variants and
-   file extensions.
-3. **Fixture isolation** — `tmp_path`, `MemoryStorage`, seeded `random.Random`.
-4. **Time travel** — `ManualClock` proves the exact 300-second lock boundary.
-5. **Property-style assertions** — shuffle preserves membership; sort preserves
-   the set of songs.
-6. **End-to-end scripted input** — `ScriptedConsole` asserts every scripted
-   answer was consumed, so a swallowed prompt cannot silently pass.
-7. **Subprocess tests** — real `stdin`/`stdout`, exit codes, no tracebacks,
-   persistence across process restarts.
-8. **Negative testing** — 60+ assertions on error paths (blank fields, overlong
-   fields, missing playlists, ambiguous song titles, missing files, corrupt JSON,
-   unwritable paths).
-9. **Regression tests** for three real bugs found during development (auto-format
-   extension bug, startup error escaping the handler, demo EOF handling).
-
----
-
-## Criterion 6 — Demonstration (35%) → target: *Perfect*
-
-`docs/DEMONSTRATION_SCRIPT.md` provides a complete, timed, word-for-word script
-covering all fourteen menu options, the source-code walk-through, and the required
-critical reflection on strengths and weaknesses.
-
-`demo/demo_run.py` generates the whole transcript unattended:
+Count them:
 
 ```bash
-python3 demo/demo_run.py --outdir demo-out
+grep -c "def " playlist_sorter/*.py
 ```
 
-It prints suggested timings, drives the real application, and ends by displaying
-the exported report file — so nothing can be forgotten during the recording.
+---
 
-**Checklist for the recording:**
+## 3. Source code documentation (5%)
 
-- [ ] 0:00–1:00 login screen, wrong password ×2, correct password, then lock-out
-- [ ] 1:00–2:30 show library, add song, duplicate rejection, change song
-- [ ] 2:30–4:00 rename playlist, remove song, remove playlist (with confirmation)
-- [ ] 4:00–5:30 **duplicate detection** — name both playlists and positions
-- [ ] 5:30–7:00 sort playlists, sort songs (`Track 2` vs `Track 10`), shuffle
-- [ ] 7:00–8:30 import `samples/road_trip.txt`, export, open the file in an editor
-- [ ] 8:30–10:00 source walk-through: layered architecture, PBKDF2, atomic writes
-- [ ] Reflection: strengths and weaknesses stated explicitly
+| Type | Example |
+|---|---|
+| Module docstrings saying what the file is for | `fileio.py` explains the text format with an example |
+| Class docstrings | `Library`, `Playlist`, `Login`, `JsonStorage` |
+| Method docstrings | every public method has one, saying what it does |
+| Comments explaining the awkward parts | the temporary-file swap in `storage.py`, the `Track 2` / `Track 10` sort in `utils.py` |
+| Comments explaining decisions | why genre is left out of the duplicate check, why the password hash is stored |
+| A docstring example | the text format block at the top of `fileio.py` |
+
+---
+
+## 4. System features (40%)
+
+| # | Required operation | Code | Tests |
+|---|---|---|---|
+| 1 | Add song (name, singer, genre) | `app.add_song`, `Playlist.add_song` | `test_option_1_adds_a_song_to_a_new_playlist`, `test_adding_the_same_song_twice_is_rejected` |
+| 2 | Change song details | `app.change_song` | `test_option_2_changes_the_name`, `test_option_2_will_not_create_a_duplicate` |
+| 3 | Rename playlist | `app.rename_playlist`, `Library.rename` | `test_option_3_renames_the_playlist`, `test_rename_cannot_clash_with_another_playlist` |
+| 4 | Remove playlist and its songs | `app.remove_playlist`, `Library.remove` | `test_option_4_removes_the_playlist_and_its_songs` |
+| 5 | Remove a song | `app.remove_song`, `Playlist.remove` | `test_option_5_removes_one_song`, `test_option_5_can_find_the_song_by_name` |
+| 6 | Find duplicated songs | `Library.find_duplicates` | `test_find_duplicates_finds_a_song_in_two_playlists`, `test_option_6_reports_the_duplicate_and_its_playlists` |
+| 7 | Sort playlists by name | `Library.sort_by_name` | `test_option_7_sorts_the_playlists` |
+| 8 | Sort songs in each playlist | `Playlist.sort_by_name` | `test_option_8_sorts_songs_in_every_playlist`, `test_sort_by_name_compares_numbers_numerically` |
+| 9 | Shuffle stored songs | `Playlist.shuffle` | `test_option_9_keeps_every_song`, `test_shuffle_keeps_every_song` |
+| 10 | Export to a readable file | `fileio.render_text`, `export_library` | `test_export_ends_with_one_line_per_playlist`, `test_option_10_exports_a_text_file` |
+| 11 | A numbered menu to choose from | `MENU`, `app.menu_loop` | `test_the_menu_lists_every_option` |
+| — | Download/import a playlist from a file | `fileio.read_playlist_file` | `test_option_12_imports_a_text_file`, `test_option_12_merges_into_an_existing_playlist` |
+| — | Automated testing (10%) | 153 tests | the whole `tests/` folder |
+
+Details worth mentioning in the demonstration:
+
+* **Duplicate detection** ignores capitals and punctuation, and reports every playlist and
+  song number where the song appears.
+* **Export** writes a table per playlist, then the "playlist name: songs" line the brief
+  asks for. CSV and JSON are also offered.
+* **Sorting** compares numbers properly, so `Track 2` comes before `Track 10`.
+* **Deleting** a playlist asks for confirmation first.
+* **Errors** name the problem and the way out — a missing playlist lists the ones that do
+  exist.
+
+---
+
+## 5. System testing (10%)
+
+```
+tests/test_utils.py     10   the small helpers
+tests/test_models.py    45   songs, playlists, duplicates, library rules
+tests/test_auth.py      13   the password and the lock-out
+tests/test_storage.py   10   saving, loading, backups, broken files
+tests/test_io.py        29   importing three formats, and the export report
+tests/test_app.py       39   the whole menu, driven by scripted answers
+tests/test_cli.py        7   the real program, run as a subprocess
+                       ---
+                       153
+```
+
+What the tests show:
+
+1. **Unit tests** for each rule on its own (`test_models.py`).
+2. **Tests for every feature**, at least two each — well past the "at least five" the brief
+   asks for.
+3. **Temporary folders** (`tmp_path`) so tests never touch the real data file.
+4. **Pretend time** — `FakeClock` checks the full five-minute lock without waiting.
+5. **Fixed random seed** so the shuffle test is repeatable.
+6. **The whole menu driven by scripted answers** (`FakeConsole`), including the login.
+7. **The real program as a subprocess** (`test_cli.py`), which checks the exit codes, that
+   data survives a restart, and that a broken data file is reported rather than crashing.
+
+---
+
+## 6. Demonstration (35%)
+
+`docs/DEMONSTRATION_SCRIPT.md` is a timed, word-for-word script covering every option, the
+code walk-through and the reflection.
+
+`demo/demo_run.py` runs the whole demonstration for you:
+
+```bash
+python3 demo/demo_run.py
+```
+
+It prints the suggested timings, drives the real program through every feature, and ends by
+printing the exported report, so nothing is missed while recording.
+
+**Checklist**
+
+- [ ] 0:00–1:00 login, a wrong password, the three-attempt lock
+- [ ] 1:00–3:00 show the library, add a song, change a song
+- [ ] 3:00–4:30 rename a playlist, remove a song, remove a playlist
+- [ ] 4:30–6:00 **duplicated songs** — name the playlists and the song numbers
+- [ ] 6:00–7:30 sort playlists, sort songs (`Track 2` before `Track 10`), shuffle
+- [ ] 7:30–9:00 import a file, export a report, open it in an editor
+- [ ] 9:00–10:00 walk through the code: `models.py`, `app.py`, `auth.py`
+- [ ] Say the strengths and weaknesses out loud

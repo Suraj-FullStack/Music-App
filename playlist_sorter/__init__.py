@@ -1,81 +1,33 @@
-"""Music Playlist Sorter - a console-based playlist management application.
+"""Music Playlist Sorter - a console-based coursework project.
 
-Documented coursework project (Python 3.10+).  The package is split into
-shallow, single-purpose modules so each concern can be tested in isolation:
+The program is split into small modules, each with one job:
 
-======================  ===================================================
-Module                  Responsibility
-======================  ===================================================
-``errors``              Exception hierarchy shared by every layer
-``utils``               Pure helper functions (normalisation, natural sort)
-``clock``               Injectable time source (real vs manual)
-``models``              ``Song``, ``Playlist``, ``Library`` domain objects
-``auth``                Credential verification and 3-attempt lock-out
-``storage``             Atomic JSON persistence and corruption recovery
-``fileio``              Playlist import parsing and readable export reports
-``services``            Use-case façade (one method per menu option)
-``console``             Presentation toolkit (colours, tables, prompts)
-``app``                 Login screen + 11-option menu controller
-``demo_data``           Realistic demo library used by the demo and tests
-======================  ===================================================
+=================  =========================================================
+errors.py          the exceptions the program raises on purpose
+utils.py           small helpers (tidying text, sorting, padding)
+models.py          Song, Playlist, Library - the data and the rules
+auth.py            checking the username and password, and the lock-out
+storage.py         saving the library to a JSON file and loading it back
+fileio.py          reading playlists from a file and exporting them
+ui.py              everything that prints text or asks the user a question
+app.py             the login screen and the numbered menu
+=================  =========================================================
 
-Typical programmatic use::
-
-    from playlist_sorter import PlaylistService, build_service
-
-    service = build_service("data/library.json")
-    service.add_song("Road Trip", "Africa", "Toto", "Rock")
-    service.export_to_file("exports/report.txt")
+Run it with ``python -m playlist_sorter`` from the project folder.
 """
 
-from __future__ import annotations
-
-from .auth import EXPECTED_USERNAME, LoginManager
-from .console import ConsoleUI
-from .demo_data import build_demo_playlists, populate_demo_library
-from .errors import (
-    AccountLockedError,
-    AuthenticationError,
-    DuplicatePlaylistError,
-    DuplicateSongError,
-    ImportFileError,
-    NotFoundError,
-    PlaylistSorterError,
-    StorageError,
-    ValidationError,
-)
-from .fileio import PlaylistExporter, PlaylistImporter, parse_playlist_file
+from .app import MusicPlaylistApp, main
+from .auth import Login
+from .errors import PlaylistError, ValidationError
 from .models import Library, Playlist, Song
-from .services import PlaylistService, build_service
-from .storage import JsonStorage, MemoryStorage
-
-#: Single source of truth for the released version (also shown in the banner).
-__version__ = "1.0.0"
 
 __all__ = [
-    "AccountLockedError",
-    "AuthenticationError",
-    "ConsoleUI",
-    "DuplicatePlaylistError",
-    "DuplicateSongError",
-    "EXPECTED_USERNAME",
-    "ImportFileError",
-    "JsonStorage",
-    "Library",
-    "LoginManager",
-    "MemoryStorage",
-    "NotFoundError",
-    "Playlist",
-    "PlaylistExporter",
-    "PlaylistImporter",
-    "PlaylistSorterError",
-    "PlaylistService",
-    "Song",
-    "StorageError",
+    "MusicPlaylistApp",
+    "main",
+    "Login",
+    "PlaylistError",
     "ValidationError",
-    "__version__",
-    "build_demo_playlists",
-    "build_service",
-    "parse_playlist_file",
-    "populate_demo_library",
+    "Library",
+    "Playlist",
+    "Song",
 ]

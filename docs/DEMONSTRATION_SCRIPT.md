@@ -1,19 +1,19 @@
 # 10-minute demonstration script
 
-Copy this script almost word-for-word while screen-recording. It covers every
-implemented feature, the source code, and the required critical reflection, in
-the allotted ten minutes.
+Read this almost word-for-word while screen-recording. It covers every feature, the
+source code, and the reflection, in the ten minutes allowed.
 
 **Before you press record**
 
 ```bash
-python3 demo/demo_run.py --outdir demo-out     # warms up demo-out/playlists.txt
-python3 -m playlist_sorter --data demo/demo-library.json --no-colour
+python3 -m pytest -q                              # shows the tests passing
+python3 -m playlist_sorter --no-colour             # start clean
 ```
 
-Open in a second window: `playlist_sorter/services.py` and
-`playlist_sorter/auth.py` (for the code walk-through), and a text editor showing
-`demo-out/playlists.txt`.
+Open in a second window:
+
+* `playlist_sorter/models.py` and `playlist_sorter/auth.py`, for the code walk-through;
+* a text editor, ready for the exported file.
 
 Login: **`user123` / `Givemetheykey123`**
 
@@ -21,113 +21,109 @@ Login: **`user123` / `Givemetheykey123`**
 
 ## 0:00 – 0:30 · Introduction
 
-> "This is my Music Playlist Sorter — a console application written in Python. It
-> lets one authenticated user manage several playlists of songs, detect duplicated
-> songs across playlists, sort and shuffle, and import or export playlist files.
+> "This is my Music Playlist Sorter. It is a console application written in Python: there
+> are no windows or buttons, the program prints text and I type text back.
 >
-> The code is organised into twelve shallow modules: a domain model, a service
-> layer, a storage layer, file import/export, and a console presentation layer.
-> There are **311 automated tests** covering 92% of statements. I'll demonstrate
-> every one of the eleven required operations, then walk through the code and
-> reflect on strengths and weaknesses."
+> It lets one signed-in user keep several playlists, add, edit and remove songs, find
+> songs that appear in more than one playlist, sort and shuffle, and import or export
+> playlist files.
+>
+> The code is split into nine small modules: the data classes, the login, storage, file
+> import and export, the screen, and the menu. There are **153 automated tests**. I'll
+> demonstrate all eleven required operations, then show the code and reflect on it."
 
 ---
 
-## 0:30 – 1:30 · Authentication (5%)
+## 0:30 – 1:30 · Logging in (5%)
 
-*Run the program. Type `user123`, then a wrong password twice.*
+*Type `user123`, then a wrong password.*
 
-> "The program first asks for credentials. The username and password are checked
-> against the coursework account. Notice that after each failure it tells me how
-> many attempts remain — here **2**, then **1**."
+> "The program asks for a username and a password. I'll get the password wrong on
+> purpose. It tells me it is wrong and says **2 attempts left**. That counter is the
+> brief's three-attempt rule."
 
 *Type the correct password.*
 
-> "With correct credentials the menu appears immediately: 'Login successful', then
-> the option list. The counter is reset to three."
+> "With the right details it signs me in and shows the menu. The counter is back to three.
+>
+> The password is never written in the source. `auth.py` stores only the **SHA-256 hash**
+> of 'Givemetheykey123', and it compares the hash of what I type with that. A wrong
+> attempt adds one to a counter, and on the third the account locks."
 
-*Quit. Restart. Type three wrong passwords.*
+*Sign out (`0`), restart, and get the password wrong three times.*
 
-> "Three consecutive failures lock the account for five minutes — the program
-> reports the lock and exits without ever showing the menu. That satisfies the
-> brief's requirement. Importantly, the password is **never stored in plain text**:
-> `auth.py` keeps only a PBKDF2-HMAC-SHA256 digest with 120 000 iterations and
-> compares it with `hmac.compare_digest`, which is constant-time. The lock-out is
-> driven by an injected clock, which is how the tests verify the exact
-> five-minute boundary without waiting five minutes."
-
-*Wait for the lock to expire in real terms, or demo the reset. Restart and log in.*
+> "Three failures lock the account for five minutes. The program says so and stops. It
+> never shows the menu. The brief allows the lock to be a message rather than a saved
+> timer, but the lock logic itself is real and the tests check the full five minutes."
 
 ---
 
-## 1:30 – 2:45 · Show library, add song, duplicate rejection, edit song
+## 1:30 – 2:45 · Show the library, add a song, edit a song
+
+*Restart, log in. Option **12**, path `samples/road_trip.txt`.*
+
+> "First I'll import the sample playlist file so there is something to work with. This is
+> option 12, which is the brief's 'download a playlist from a file' requirement. It reads
+> three playlists and eleven songs."
 
 *Option **11**.*
 
-> "Option eleven shows the whole library. Each playlist is a ruled section with a
-> padded, aligned table: position, song, singer, genre. The footer confirms four
-> playlists, eighteen songs and sixteen unique titles."
+> "Option eleven shows everything. Each playlist is a heading with a table of songs:
+> number, song, singer and genre. The counts at the top of the screen update too."
 
-*Option **1**, playlist `Workout`, song `Lose Yourself`, singer `Eminem`, genre
-`Hip-Hop`.*
+*Option **1**, playlist `Road Trip`, song `Mr. Blue Sky`, singer `Electric Light
+Orchestra`, genre `Rock`.*
 
-> "Adding a song takes three attributes — name, singer and genre — all validated:
-> blank fields are rejected, and whitespace is normalised, so double spaces become
-> a single space."
+> "Option one adds a song. Name, singer and genre are all checked: an empty field is
+> rejected and extra spaces are tidied up."
 
 *Option **1** again with the same song.*
 
-> "The same song cannot be added twice. The comparison ignores case and
-> punctuation, so 'lose yourself' would collide too. The message tells me to use
-> 'change song details' instead."
+> "The same song cannot go into a playlist twice. The check ignores capitals and
+> punctuation, so 'mr blue sky' would also be refused. It tells me to use option two
+> instead."
 
-*Option **2**, playlist `Workout`, song `Lose Yourself`, new name
-`Lose Yourself (Soundtrack)`, keep singer, genre `Soundtrack`.*
+*Option **2**, `Road Trip`, song number, keep the name and singer, change the genre.*
 
-> "Editing a song: pressing Enter keeps the existing value, so I only change what
-> I want. Notice the detail lines show the before-and-after values, and the song's
-> internal identifier is preserved, so it is genuinely the same record."
+> "Option two changes a song's details. Pressing Enter keeps the current value, so I only
+> change the genre here. The song keeps its identifier, so it is the same record, updated."
 
 ---
 
-## 2:45 – 4:00 · Rename, remove song, remove playlist
+## 2:45 – 4:00 · Rename, remove a song, remove a playlist
 
-*Option **3**, `Chill Vibes` → `Evening Chill`.*
+*Option **3**, `Workout` → `Gym`.*
 
-> "Renaming a playlist keeps every song with it. Playlist names must stay unique
-> ignoring case, so renaming to 'workout' would be rejected."
+> "Renaming a playlist keeps its songs. Names have to stay unique ignoring capitals, so
+> renaming it to 'road trip' would be refused."
 
-*Option **5**, playlist `Road Trip`, song `Fast Car`.*
+*Option **5**, playlist `Gym`, song `Stronger`.*
 
-> "Removing a song: I can type the song number, the exact title, or
-> 'Title by Singer'. If a title matches two different singers — two covers of
-> 'Hallelujah', say — the program reports the ambiguity instead of guessing."
+> "Option five removes one song. I can type the number, the name, or 'name by singer'. If
+> two covers of the same title were in the playlist, it would ask which one rather than
+> guess."
 
-*Option **13**, create `Scratch Pad`, then option **4**, `Scratch Pad`, confirm `y`.*
+*Option **4**, playlist `Chill Vibes`, answer `y`.*
 
-> "Removing a playlist asks for confirmation first, because it deletes the
-> playlist **and every song inside it**. The result reports how many songs were
-> deleted."
+> "Option four removes a whole playlist **and every song inside it**. It asks first,
+> because this cannot be undone, and then reports how many songs went."
 
 ---
 
-## 4:00 – 5:30 · Duplicate detection — the headline feature (option 6)
+## 4:00 – 5:30 · Duplicated songs (option 6) — the main feature
 
 *Option **6**.*
 
-> "This is the most interesting requirement: identify duplicated songs in one or
-> more playlists and display all the playlists that contain a duplicate.
+> "This is the most interesting requirement: find songs that appear in more than one
+> playlist, and show every playlist that contains them.
 >
-> The system found **two** duplicated songs: 'Africa' by Toto, and 'Bohemian
-> Rhapsody' by Queen. For each one it lists every playlist it appears in, and the
-> song's position in that playlist — 'Africa' is song 3 in Road Trip and song 5 in
-> Late Night Drive. It then prints the summary line: 'Playlists containing a
-> duplicated song: Late Night Drive, Road Trip'.
+> The report lists each repeated song once, then each playlist and song number where it
+> appears. At the end it prints the summary line: the playlists that contain a repeat.
 >
-> Underneath, the matching key is the normalized title **plus** singer. So
-> 'Hey Jude!' and 'hey jude' by 'the beatles' are correctly treated as the same
-> song, while two different artists covering the same title are not. A song
-> appearing in three playlists is reported as a single group, not three pairs."
+> The matching key is the normalised **name plus singer**. So 'Africa' and 'africa!' by
+> Toto count as the same song, but two different singers doing the same title do not. If
+> a song is in three playlists, it appears once with three lines underneath, not as three
+> separate pairs."
 
 ---
 
@@ -135,120 +131,107 @@ Login: **`user123` / `Givemetheykey123`**
 
 *Option **7**.*
 
-> "Sorting playlists by name, ascending. This is a *natural*, case-insensitive
-> sort: 'Mix 2' comes before 'Mix 10', and a leading 'The' is ignored so 'The
-> Beatles' files under B. Compare the order now — Chill Vibes, Late Night Drive,
-> Road Trip, Workout — with the creation order at the start of the demo."
+> "Option seven sorts the playlists by name, A to Z. It is case-insensitive, so 'chill'
+> and 'Chill' do not split the list."
 
 *Option **8**, all playlists.*
 
-> "Sorting songs inside each playlist. Watch the playlist that contains 'Track 2'
-> and 'Track 10' — Track 2 comes first, which a naive string sort would get wrong."
+> "Option eight sorts the songs inside each playlist. Look at 'Track 2' and 'Track 10':
+> Track 2 comes first, because the sort compares the numbers rather than the letters. A
+> plain text sort would put Track 10 first."
 
-*Option **9**, single playlist `Road Trip`.*
+*Option **9**, one playlist.*
 
-> "Shuffling randomises the order but never loses a song. The random number
-> generator is injected, which is why the automated test can shuffle with a fixed
-> seed and assert the result is reproducible — a random feature that is still
-> deterministic enough to test."
+> "Option nine shuffles the stored order. It never loses a song — just reorders them. The
+> random generator is passed in, which is how the test can shuffle with a fixed seed and
+> get the same result every time."
 
 ---
 
 ## 7:00 – 8:30 · Import and export (options 12 and 10)
 
-*Option **12**, path `samples/road_trip.txt`.*
+*Option **12** again, path `samples/chill_vibes.csv`.*
 
-> "Downloading a playlist from a file. The text format is just 'Playlist:' headers
-> with 'song | singer | genre' lines — but CSV and JSON are supported too.
->
-> Two new playlists were created. Crucially, if a playlist with that name already
-> existed it would be **merged**, not overwritten — new songs are appended and
-> exact duplicates are skipped. And a malformed line is skipped with its line
-> number rather than aborting the whole import."
+> "Importing works with text, CSV and JSON. This is a CSV file. Because 'Coastal Drive'
+> is already there, the songs are **merged into it**, not used to replace it. Songs that
+> are already in the playlist are skipped, so nothing is lost or doubled."
 
 *Option **10**, all playlists, plain text, path `demo-out/playlists.txt`.*
 
-> "Exporting: the program previews the report on screen first, then writes it. Let
-> me open the file."
+> "Option ten exports to a file. The program shows me the report on screen first, then
+> writes it."
 
-*Switch to the text editor showing `demo-out/playlists.txt`.*
+*Switch to the text editor showing the exported file.*
 
-> "Each playlist gets a ruled section with an aligned table, and at the bottom —
-> exactly as the brief requests — one line per playlist: the playlist name
-> followed by the list of songs. The columns are padded with a Unicode-aware width
-> calculation, so non-Latin titles still line up. CSV and JSON exports are also
-> available."
+> "Each playlist gets a heading and a lined-up table. At the bottom, exactly as the brief
+> asks for, there is **one line per playlist: the name followed by its songs**. The
+> columns are padded so the table stays straight in any text editor. CSV and JSON are
+> offered too, for other programs."
 
 ---
 
-## 8:30 – 10:00 · Source code walk-through and reflection
+## 8:30 – 10:00 · The code, and what I'd change
 
-*Switch to the editor showing `services.py`.*
+*Switch to `models.py`.*
 
-> "Structurally, the code is layered. `app.py` only translates menu choices into
-> service calls — it contains no music logic. `services.py` has exactly one public
-> method per menu option, and it is the only place that resolves 'which playlist
-> did the user mean' and 'which song did they mean'. `models.py` owns every rule:
-> field validation, the no-duplicates-within-a-playlist rule, and the duplicate
-> detection algorithm. `storage.py` writes JSON atomically — it writes to a temp
-> file, fsyncs, then `os.replace`, and rotates a `.bak` so a crash can never
-> half-write the library. A corrupted file is renamed aside, never deleted.
+> "The code is organised by responsibility. `models.py` holds `Song`, `Playlist` and
+> `Library`, and every rule lives there: what makes a valid song, that a playlist cannot
+> hold the same song twice, and the duplicate check. It never prints anything.
 >
-> Every class and method has a docstring with parameters, return values and the
-> exceptions it raises; complex expressions carry inline rationale."
+> `app.py` is the menu. Each option is its own short method that asks for the details,
+> changes the library, saves it and shows the result. It has no music rules of its own.
+>
+> `ui.py` does all the printing and asking. Because the input and output are passed in,
+> the tests can type answers and read the output without a real keyboard. That is how the
+> whole menu is tested."
 
 *Switch to `auth.py`.*
 
-> "This is where the password hashing lives. The digest is computed once at import
-> and compared in constant time."
+> "This is the login. The password is stored as a hash, compared with the hash of what is
+> typed. The clock is passed in too, which is how the test checks the five-minute lock
+> without waiting five minutes."
 
 **Strengths**
 
-> "Three things I'm pleased with: the **seam design** — because the clock, the
-> random generator, the storage backend and the input/output all get injected,
-> I could write 56 end-to-end tests that type keystrokes and check real output, and
-> lock-out tests that run in microseconds. Second, **error handling** — every
-> failure path produces a message that tells the user what to do next, and lists
-> valid alternatives like the available playlist names. Third, **data safety** —
-> atomic writes, backups, confirmation prompts, and corrupt-file quarantine."
+> "Three things I am pleased with. First, the classes are small and each one has one job,
+> so it is easy to say where any rule lives. Second, it is properly tested: 153 tests
+> cover the data rules, the login and the lock, the files, and the whole menu driven by
+> scripted answers. Third, it protects the user's data: the file is written to a
+> temporary file and swapped in, a backup copy is kept, and deleting things asks first."
 
 **Weaknesses**
 
-> "The weaknesses are equally clear. The account is a single hard-coded user, as
-> the brief specifies, but a real product would need a user table with per-user
-> salts. JSON storage is right for a single-user console tool but would not
-> survive concurrent writers. The lock-out is in-memory, so closing the program
-> clears it — the brief explicitly allows a message-only lock, but persisting it
-> would be a one-line change. There is no undo; I mitigated that with confirmation
-> prompts instead. Finally, the system manages metadata only — there's no audio
-> playback."
+> "The weaknesses are clear too. There is only one account, hard-coded, because the brief
+> asks for that — a real system would need a table of users and a different random salt
+> for each. The data is a single JSON file, which is fine for one person but would break
+> if two copies ran at once. The five-minute lock is only remembered while the program is
+> running, so restarting clears it — the brief allows that, and saving it would be a small
+> change to `storage.py`. There is no undo, which is why deleting asks for confirmation.
+> And there is no audio: it manages the details of songs, not the music files."
 
-> "That's all fourteen menu options demonstrated, plus 311 passing automated tests.
-> Thank you."
+> "That is all eleven operations shown, plus the import, and 153 tests passing. Thank
+> you."
 
 ---
 
 ## Timing cheat-sheet
 
-| Time | Section | Menu options |
+| Time | Section | Options |
 |---|---|---|
-| 0:00 | Intro | — |
-| 0:30 | Authentication | login, lock-out |
-| 1:30 | Show / add / edit | 11, 1, 2 |
-| 2:45 | Rename / remove | 3, 5, 13, 4 |
-| 4:00 | Duplicates | 6 |
-| 5:30 | Sort / shuffle | 7, 8, 9 |
-| 7:00 | Import / export | 12, 10 |
-| 8:30 | Code + reflection | source files |
+| 0:00 | Introduction | — |
+| 0:30 | Login and the lock | login |
+| 1:30 | Show, add, edit | 12, 11, 1, 2 |
+| 2:45 | Rename and remove | 3, 5, 4 |
+| 4:00 | Duplicated songs | 6 |
+| 5:30 | Sort and shuffle | 7, 8, 9 |
+| 7:00 | Import and export | 12, 10 |
+| 8:30 | Code and reflection | `models.py`, `app.py`, `auth.py` |
 
-## Talking points that earn the top band
+## What gets the top marks
 
-1. Name the **design decision**, not just the behaviour ("the clock is injected
-   *so that* the five-minute lock is testable").
-2. Say the word **test** at least once per feature — the marker is awarding 10%
-   for testing evidence.
-3. State **strengths and weaknesses explicitly**, with the mitigation for each
-   weakness.
-4. When showing code, show the **docstring** — 5% of the marks are for source
-   documentation.
-5. Never skip a feature: the scheme deducts marks per undemonstrated feature.
+1. Name the **reason** for a decision, not just what it does — "the sort compares numbers
+   so that Track 2 comes before Track 10".
+2. Say the word **test** at least once per feature; 10% of the marks are for testing.
+3. Say the **strengths and weaknesses** out loud, with the fix for each weakness.
+4. When showing code, show the **docstrings** — 5% is for documentation.
+5. Do not skip a feature. Marks are lost for each one that is not shown.

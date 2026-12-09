@@ -1,521 +1,495 @@
-"""The interactive console application: login screen and 11-option menu.
+"""The console application: the login screen and the numbered menu.
 
-The class :class:`MusicPlaylistApp` wires four collaborating components
-together and contains **no** music logic of its own - it only translates menu
-choices into service calls and service results into screen output:
+``MusicPlaylistApp`` is the only class that talks to the user.  Each menu
+option has its own small method, and every method follows the same pattern:
 
-    LoginManager ──► gates access
-    PlaylistService ──► performs every operation
-    ConsoleUI ──► renders/questions
-    PlaylistExporter ──► previews
+1. ask for the details it needs,
+2. change the library,
+3. save the library,
+4. show the result.
 
-Design notes
-------------
-* **Single responsibility per handler** - there is one ``_handle_*`` method per
-  menu option, named after the specification item it implements.
-* **Uniform error handling** - :meth:`_dispatch` wraps every handler in a
-  ``try/except PlaylistSorterError`` so a recoverable problem (typo, missing
-  playlist, bad file) prints a friendly message and returns to the menu instead
-  of terminating the program.  Unexpected exceptions are not swallowed.
-* **Guarded prompts** - :meth:`_choose_playlist` lists existing playlists and
-  re-asks until a real one is chosen, so the user is never asked for a name
-  that cannot succeed.
+Any ``PlaylistError`` raised along the way (a bad name, a missing playlist, a
+file that cannot be read) is caught in one place and printed as a friendly
+message, so the program never crashes and always returns to the menu.
 """
 
-from __future__ import annotations
-
+import argparse
+import getpass
+import random
+import sys
 from pathlib import Path
-from typing import Callable
 
-from .auth import EXPECTED_USERNAME, LoginManager, MAX_FAILED_ATTEMPTS
-from .console import ConsoleUI
-from .errors import (
-    AccountLockedError,
-    AuthenticationError,
-    PlaylistSorterError,
-    SessionTerminated,
-    ValidationError,
-)
-from .services import PlaylistService
+from .auth import MAX_ATTEMPTS, USERNAME, Login
+from .errors import AuthError, PlaylistError, SessionTerminated, ValidationError
+from .fileio import export_library, read_playlist_file, render_text
+from .models import GENRES, Library, Song
+from .storage import JsonStorage
+from .ui import LINE_WIDTH, Console
+from .utils import now_text, plural, safe_filename
 
-#: The menu, ordered to match the coursework brief's numbered task list.
-#: Options 1-10 are the specification's operations *in the brief's own order*
-#: (1 = add song ... 10 = export), so a marker can cross-reference the screen
-#: against the task sheet directly. Options 11-14 are supporting operations.
-MENU_ITEMS: tuple[tuple[str, str], ...] = (
+# The menu.  Options 1-10 are the ten operations from the coursework brief,
+# in the brief's own order, so the screen can be checked against the task
+# sheet line by line.  Options 11-13 are extras that make the program easier
+# to use, and 0 closes it.
+MENU = [
     ("1", "Add a song to a playlist"),
     ("2", "Change song details (name, singer, genre)"),
     ("3", "Rename a playlist"),
     ("4", "Remove a playlist and all of its songs"),
     ("5", "Remove a song from a playlist"),
     ("6", "Find duplicated songs across playlists"),
-    ("7", "Sort playlists by name (A→Z)"),
-    ("8", "Sort songs in each playlist by name (A→Z)"),
+    ("7", "Sort playlists by name (A-Z)"),
+    ("8", "Sort songs in each playlist by name (A-Z)"),
     ("9", "Shuffle stored songs in each playlist"),
     ("10", "Export playlists and songs to a file"),
     ("11", "Show all playlists and songs"),
-    ("12", "Import / download a playlist from a file"),
+    ("12", "Import (download) a playlist from a file"),
     ("13", "Create an empty playlist"),
-    ("14", "Load the demo library (presentation helper)"),
     ("0", "Sign out"),
-)
+]
 
-#: Export formats offered by option 10, mapped explicitly from the label shown
-#: on screen to the exporter's format key. An explicit mapping avoids parsing
-#: user-facing text, which would break the moment the wording is reworded.
-EXPORT_FORMATS: tuple[tuple[str, str], ...] = (
-    ("Plain text (.txt) — recommended", "text"),
-    ("CSV (.csv)", "csv"),
-    ("JSON (.json)", "json"),
-)
-
-#: File extension used for each export format when suggesting a default path.
-FORMAT_EXTENSIONS: dict[str, str] = {"text": ".txt", "csv": ".csv", "json": ".json"}
-
-#: Menu item used by tests and the demo to request a clean shutdown.
-QUIT_KEY = "q"
+# File formats offered by option 10.  The label is what the user sees and the
+# value is what the export function expects.
+EXPORT_FORMATS = [
+    ("Plain text (.txt)", "text", ".txt"),
+    ("CSV (.csv)", "csv", ".csv"),
+    ("JSON (.json)", "json", ".json"),
+]
 
 
 class MusicPlaylistApp:
-    """Top-level application controller.
+    """Run the login screen and then the menu.
 
-    Parameters
-    ----------
-    service:
-        Data/domain façade the handlers call.
-    login:
-        Authentication manager (inject a manual clock to test lock-outs).
-    ui:
-        Console toolkit (inject scripted input to test whole flows).
-    max_login_attempts:
-        Attempts allowed before the account locks (default 3).
+    ``storage`` can be left out (nothing is saved), which is useful in the
+    tests.  ``login``, ``ui`` and ``rng`` can also be replaced, again mainly
+    so the tests can feed in answers and a fixed random seed.
     """
 
-    def __init__(
-        self,
-        service: PlaylistService,
-        login: LoginManager | None = None,
-        ui: ConsoleUI | None = None,
-    ) -> None:
-        self.service = service
-        self.login = login or LoginManager()
-        self.ui = ui or ConsoleUI()
-        self._running = False
+    def __init__(self, library=None, storage=None, login=None, ui=None, rng=None):
+        self.library = library or Library()
+        self.storage = storage
+        self.login = login or Login()
+        self.ui = ui or Console()
+        self.rng = rng or random.Random()
+        self.running = False
 
-    # -- entry points ------------------------------------------------------
-    def run(self) -> int:
-        """Start the application: login, then menu loop. Returns exit code."""
+    # -- starting and saving -----------------------------------------------
+    def run(self):
+        """Show the login screen, then the menu.  Returns an exit code."""
         try:
-            if not self._login_screen():
+            if not self.login_screen():
                 return 1
-            self._menu_loop()
+            self.menu_loop()
             return 0
-        except SessionTerminated as exc:
+        except SessionTerminated as message:
             self.ui.blank()
-            self.ui.info(str(exc))
+            self.ui.info(str(message))
             return 0
 
-    def _login_screen(self) -> bool:
-        """Prompt for credentials until success, lock-out, or EOF.
+    def save(self):
+        """Save the library, if the program was given somewhere to save it."""
+        if self.storage is not None:
+            self.storage.save(self.library)
 
-        Returns
-        -------
-        bool
-            ``True`` when the user is authenticated and may use the menu.
+    # -- login -------------------------------------------------------------
+    def login_screen(self):
+        """Ask for the username and password until they are right.
+
+        Returns True once the user is signed in, or False if the account has
+        been locked after too many failed attempts.
         """
         self.ui.blank()
-        self.ui.header("Music Playlist Sorter", "Please sign in to continue")
-        self.ui.hint(f"Coursework account: {EXPECTED_USERNAME} / Givemetheykey123")
-        self.ui.hint(f"After {MAX_FAILED_ATTEMPTS} failed attempts the account locks for 5 minutes.")
+        self.ui.title("Music Playlist Sorter", "Please sign in to continue")
+        self.ui.hint(f"Coursework account: {USERNAME} / Givemetheykey123")
+        self.ui.hint(f"{MAX_ATTEMPTS} failed attempts lock the account for 5 minutes.")
         self.ui.blank()
 
         while True:
-            username = self.ui.ask("  Username: ").strip()
-            # ``getpass`` is used when available so the password is not echoed;
-            # in a captured/scripted console (tests) we fall back to a prompt.
-            password = self._read_password()
+            username = self.ui.ask("  Username: ")
+            password = self.read_password()
             try:
-                attempt = self.login.authenticate(username, password)
-            except AccountLockedError as exc:
-                self.ui.blank()
-                self.ui.error(str(exc))
-                self.ui.warn("Restart the program after the lock period, or wait and try again.")
-                return False
-            except AuthenticationError as exc:
-                self.ui.error(str(exc))
-                if self.login.is_locked:
-                    # The third failure has just triggered the lock: report it
-                    # immediately instead of asking for credentials that cannot
-                    # be accepted.
+                self.login.attempt(username, password)
+            except AuthError as error:
+                self.ui.error(str(error))
+                if self.login.locked:
+                    # The last failure has just started the lock, so there is
+                    # no point asking for the details again.
                     self.ui.blank()
                     self.ui.warn(
-                        f"Account locked for 5 minutes after {MAX_FAILED_ATTEMPTS} "
-                        "failed attempts. Please restart the program later."
+                        "The account is now locked for 5 minutes. "
+                        "Please close the program and try again later."
                     )
                     return False
-                remaining = self.login.remaining_attempts
-                if remaining:
-                    self.ui.warn(
-                        f"{remaining} attempt{'' if remaining == 1 else 's'} remaining "
-                        "before the account is locked."
-                    )
+                left = MAX_ATTEMPTS - self.login.failed_attempts
+                self.ui.warn(f"{plural(left, 'attempt')} left before the account is locked.")
                 self.ui.blank()
                 continue
-            # Success.
+
             self.ui.blank()
-            self.ui.success(f"Welcome, {attempt.username}. Login successful at {attempt.timestamp} UTC.")
+            self.ui.success(f"Welcome, {username.strip()}.")
             return True
 
-    def _read_password(self) -> str:
-        """Read a password without echo when running in a real terminal."""
-        import sys
-
+    def read_password(self):
+        """Read the password, hiding it when the program is in a real terminal."""
         if getattr(sys.stdin, "isatty", lambda: False)():
-            import getpass
-
             try:
                 return getpass.getpass("  Password: ")
             except (EOFError, KeyboardInterrupt):
-                # Fall through to the generic handler which raises cleanly.
                 pass
         return self.ui.ask("  Password: ")
 
-    def _menu_loop(self) -> None:
-        """Display the menu and dispatch choices until the user signs out."""
-        self._running = True
-        handlers: dict[str, Callable[[], None]] = {
-            "1": self._handle_add_song,
-            "2": self._handle_change_song,
-            "3": self._handle_rename_playlist,
-            "4": self._handle_remove_playlist,
-            "5": self._handle_remove_song,
-            "6": self._handle_find_duplicates,
-            "7": self._handle_sort_playlists,
-            "8": self._handle_sort_songs,
-            "9": self._handle_shuffle_songs,
-            "10": self._handle_export,
-            "11": self._handle_show_all,
-            "12": self._handle_import,
-            "13": self._handle_create_playlist,
-            "14": self._handle_demo_data,
+    # -- menu --------------------------------------------------------------
+    def menu_loop(self):
+        """Show the menu and run the chosen option until the user signs out."""
+        handlers = {
+            "1": self.add_song,
+            "2": self.change_song,
+            "3": self.rename_playlist,
+            "4": self.remove_playlist,
+            "5": self.remove_song,
+            "6": self.find_duplicates,
+            "7": self.sort_playlists,
+            "8": self.sort_songs,
+            "9": self.shuffle_songs,
+            "10": self.export_playlists,
+            "11": self.show_everything,
+            "12": self.import_playlist,
+            "13": self.create_playlist,
         }
 
-        while self._running:
-            self._show_menu()
-            choice = self.ui.ask("  Select an option (1-14, 0 to sign out): ").strip().casefold()
-            if choice in {"0", "q", "quit", "exit"}:
-                self._running = False
+        self.running = True
+        while self.running:
+            self.show_menu()
+            choice = self.ui.ask("  Option (1-13, 0 to sign out): ").strip()
+            if choice in ("0", "q", "quit", "exit"):
+                self.running = False
                 self.ui.blank()
                 self.ui.info("Signed out. Goodbye!")
                 break
+
             handler = handlers.get(choice)
             if handler is None:
-                self.ui.error("Unknown option. Please choose a number from the menu.")
+                self.ui.error("Please choose a number from the menu.")
                 continue
-            self._dispatch(handler)
 
-    def _show_menu(self) -> None:
-        """Render the banner and the numbered option list."""
+            try:
+                handler()
+            except SessionTerminated:
+                raise
+            except PlaylistError as error:
+                self.ui.error(str(error))
+            self.ui.pause()
+
+    def show_menu(self):
+        """Print the status line and the list of options."""
+        duplicates = len(self.library.find_duplicates())
         self.ui.blank()
-        self.ui.banner(self.service.library_stats(), EXPECTED_USERNAME)
-        for key, title in MENU_ITEMS:
-            number = key.rjust(2)
-            self.ui.write(f"   {number}. {title}")
-        self.ui.rule()
+        self.ui.status_bar(USERNAME, len(self.library), self.library.song_count, duplicates)
+        for number, text in MENU:
+            self.ui.write(f"   {number.rjust(2)}. {text}")
+        self.ui.write(self.ui.colourise("-" * LINE_WIDTH, "dim"))
 
-    def _dispatch(self, handler: Callable[[], None]) -> None:
-        """Run one handler, converting expected errors into a printed message."""
-        try:
-            handler()
-        except SessionTerminated:
-            raise
-        except PlaylistSorterError as exc:
-            self.ui.error(str(exc))
-        except ValueError as exc:  # defensive: bad numeric conversion
-            self.ui.error(f"Invalid value: {exc}")
-        self.ui.pause()
-
-    # -- shared prompt helpers --------------------------------------------
-    def _playlist_names(self) -> list[str]:
-        """Return playlist names or raise a friendly error when there are none."""
-        names = self.service.playlist_names()
-        if not names:
+    # -- asking which playlist / song --------------------------------------
+    def choose_playlist(self):
+        """Ask for a playlist by number or by name and return it."""
+        if not len(self.library):
             raise ValidationError(
                 "There are no playlists yet. Use option 13 to create one, "
-                "option 2 to add a song, or option 12 to import a file."
+                "or option 12 to import a file."
             )
-        return names
-
-    def _choose_playlist(self, prompt: str = "  Playlist name") -> str:
-        """Ask for an existing playlist, offering a numbered list first."""
-        names = self._playlist_names()
-        self.ui.info(f"Existing playlists: {', '.join(names)}")
+        self.ui.info("Playlists: " + ", ".join(self.library.names))
         while True:
-            choice = self.ui.ask_text(prompt, max_length=60)
-            if choice.isdigit() and 1 <= int(choice) <= len(names):
-                return names[int(choice) - 1]
-            try:
-                playlist = self.service.get_playlist(choice)
-            except PlaylistSorterError as exc:
-                self.ui.error(str(exc))
+            answer = self.ui.ask_text("Playlist name or number", max_length=60)
+            if answer.isdigit():
+                number = int(answer)
+                if 1 <= number <= len(self.library):
+                    return self.library.playlists[number - 1]
+                self.ui.error(f"Please type a number from 1 to {len(self.library)}.")
                 continue
-            return playlist.name
+            try:
+                return self.library.get(answer)
+            except PlaylistError as error:
+                self.ui.error(str(error))
 
-    def _choose_song_reference(self, playlist_name: str) -> str:
-        """Show the playlist's songs and ask which one to act on."""
-        playlist = self.service.get_playlist(playlist_name)
+    def choose_song(self, playlist):
+        """Show the playlist's songs and ask which one the user means."""
         if not playlist.songs:
             raise ValidationError(f"Playlist '{playlist.name}' has no songs.")
-        self.ui.section(f"Songs in '{playlist.name}'")
-        self.ui.write_lines(self.ui.render_playlist(playlist))
-        self.ui.hint("Enter the song number, its title, or 'Title by Singer'.")
-        return self.ui.ask_text("  Song", max_length=120)
+        self.ui.show_playlist(playlist)
+        self.ui.hint("Type the song number, or the song name, or 'name by singer'.")
+        return self.ui.ask_text("Song", max_length=120)
 
-    # -- handlers ----------------------------------------------------------
-    def _handle_show_all(self) -> None:
-        """Option 11: display every playlist with its songs and totals."""
-        playlists = self.service.list_playlists()
-        self.ui.section("Library contents")
-        self.ui.render_library(playlists)
-        if playlists:
-            stats = self.service.library_stats()
-            self.ui.blank()
-            self.ui.info(
-                f"{stats['playlists']} playlist(s), {stats['songs']} song(s), "
-                f"{stats['unique_songs']} unique title(s)."
+    # -- 1. add a song -----------------------------------------------------
+    def add_song(self):
+        """Add a song (name, singer and genre) to a playlist."""
+        if not len(self.library):
+            name = self.ui.ask_text("New playlist name", max_length=60)
+            playlist = self.library.create(name)
+            self.ui.success(f"Created playlist '{playlist.name}'.")
+        else:
+            playlist = self.choose_playlist()
+
+        self.ui.section(f"New song for '{playlist.name}'")
+        name = self.ui.ask_text("Song name")
+        singer = self.ui.ask_text("Singer name")
+        self.ui.hint("Genre examples: " + ", ".join(GENRES))
+        genre = self.ui.ask_text("Genre", default="Unknown", max_length=40)
+
+        song = Song(name, singer, genre)
+        playlist.add_song(song)
+        self.save()
+        self.ui.success(f"Added '{song.name}' by {song.singer} to '{playlist.name}'.")
+        self.ui.show_playlist(playlist)
+
+    # -- 2. change song details --------------------------------------------
+    def change_song(self):
+        """Change a song's name, singer and/or genre."""
+        playlist = self.choose_playlist()
+        reference = self.choose_song(playlist)
+        index = playlist.index_of(reference)
+        song = playlist.songs[index]
+
+        self.ui.section("Change the details (press Enter to keep a value)")
+        name = self.ui.ask_text("Song name", default=song.name)
+        singer = self.ui.ask_text("Singer name", default=song.singer)
+        genre = self.ui.ask_text("Genre", default=song.genre, max_length=40)
+
+        updated = Song(name, singer, genre, song.song_id)
+        clash = playlist.find(updated.name, updated.singer)
+        if clash is not None and clash is not song:
+            raise ValidationError(
+                f"'{updated.name}' by {updated.singer} is already in this playlist."
             )
 
-    def _handle_add_song(self) -> None:
-        """Option 1: add a song (name, singer, genre) to a playlist."""
-        if not self.service.playlist_names():
-            playlist_name = self.ui.ask_text("  New playlist name", max_length=60)
-            self.service.create_playlist(playlist_name)
-            self.ui.success(f"Created playlist '{playlist_name}'.")
-        else:
-            playlist_name = self._choose_playlist()
+        playlist.songs[index] = updated
+        playlist.updated = now_text()
+        self.save()
+        self.ui.success(f"Updated song {index + 1} in '{playlist.name}'.")
+        self.ui.show_playlist(playlist)
 
-        self.ui.section("New song details")
-        song_name = self.ui.ask_text("  Song name", max_length=120)
-        singer = self.ui.ask_text("  Singer name", max_length=120)
-        self.ui.hint("Genre examples: " + ", ".join(self.service.genre_suggestions()))
-        genre = self.ui.ask_text("  Genre (type)", default="Unknown", max_length=40)
+    # -- 3. rename a playlist ----------------------------------------------
+    def rename_playlist(self):
+        """Rename a playlist."""
+        playlist = self.choose_playlist()
+        new_name = self.ui.ask_text("New playlist name", max_length=60)
+        self.library.rename(playlist.name, new_name)
+        self.save()
+        self.ui.success(f"Renamed the playlist to '{self.library.get(new_name).name}'.")
 
-        result = self.service.add_song(playlist_name, song_name, singer, genre)
-        self.ui.success(result.message)
-        self.ui.write_lines(self.ui.render_playlist(self.service.get_playlist(playlist_name)))
-
-    def _handle_change_song(self) -> None:
-        """Option 2: edit a song's title, singer and/or genre."""
-        playlist_name = self._choose_playlist()
-        reference = self._choose_song_reference(playlist_name)
-        song = self.service.get_playlist(playlist_name).songs[
-            self.service.find_song_index(playlist_name, reference)
-        ]
-        self.ui.section("Edit song (press Enter to keep the current value)")
-        new_name = self.ui.ask_text("  Song name", default=song.name, max_length=120)
-        new_singer = self.ui.ask_text("  Singer name", default=song.singer, max_length=120)
-        new_genre = self.ui.ask_text("  Genre", default=song.genre, max_length=40)
-        result = self.service.change_song(
-            playlist_name,
-            reference,
-            new_name=new_name if new_name != song.name else None,
-            new_singer=new_singer if new_singer != song.singer else None,
-            new_genre=new_genre if new_genre != song.genre else None,
-        )
-        self.ui.success(result.message)
-        self.ui.write_lines(result.details)
-
-    def _handle_rename_playlist(self) -> None:
-        """Option 3: rename a playlist."""
-        old_name = self._choose_playlist()
-        new_name = self.ui.ask_text("  New playlist name", max_length=60)
-        result = self.service.rename_playlist(old_name, new_name)
-        self.ui.success(result.message)
-
-    def _handle_remove_playlist(self) -> None:
-        """Option 4: delete a playlist together with all its songs."""
-        name = self._choose_playlist()
-        playlist = self.service.get_playlist(name)
+    # -- 4. remove a playlist ----------------------------------------------
+    def remove_playlist(self):
+        """Remove a playlist together with all of its songs."""
+        playlist = self.choose_playlist()
         if not self.ui.ask_yes_no(
-            f"  Delete '{playlist.name}' and its {len(playlist)} song(s)? This cannot be undone.",
-            default=False,
+            f"Delete '{playlist.name}' and its {plural(len(playlist), 'song')}?", default=False
         ):
-            self.ui.info("Cancelled - playlist was not removed.")
+            self.ui.info("Nothing was removed.")
             return
-        result = self.service.remove_playlist(name)
-        self.ui.success(result.message)
-        self.ui.write_lines(result.details)
+        self.library.remove(playlist.name)
+        self.save()
+        self.ui.success(f"Removed '{playlist.name}' and {plural(len(playlist), 'song')}.")
 
-    def _handle_remove_song(self) -> None:
-        """Option 5: remove one song from a chosen playlist."""
-        playlist_name = self._choose_playlist()
-        reference = self._choose_song_reference(playlist_name)
-        result = self.service.remove_song(playlist_name, reference)
-        self.ui.success(result.message)
-        self.ui.write_lines(self.ui.render_playlist(self.service.get_playlist(playlist_name)))
+    # -- 5. remove a song --------------------------------------------------
+    def remove_song(self):
+        """Remove one song from a playlist."""
+        playlist = self.choose_playlist()
+        reference = self.choose_song(playlist)
+        index = playlist.index_of(reference)
+        song = playlist.remove(index)
+        self.save()
+        self.ui.success(f"Removed '{song.name}' by {song.singer} from '{playlist.name}'.")
+        self.ui.show_playlist(playlist)
 
-    def _handle_find_duplicates(self) -> None:
-        """Option 6: report duplicated songs and the playlists containing them."""
-        report = self.service.find_duplicates()
-        self.ui.section("Duplicate song report")
-        if not report.has_duplicates:
-            self.ui.info(report.summary())
+    # -- 6. duplicated songs -----------------------------------------------
+    def find_duplicates(self):
+        """Show every song that appears in more than one playlist."""
+        duplicates = self.library.find_duplicates()
+        self.ui.section("Duplicated songs")
+        if not duplicates:
+            self.ui.info("No song appears in more than one playlist.")
             return
-        self.ui.warn(report.summary())
+
+        self.ui.warn(f"Found {plural(len(duplicates), 'repeated song')}.")
         self.ui.blank()
-        for index, group in enumerate(report.groups, start=1):
+        names = []
+        for group in duplicates:
             self.ui.write(
-                self.ui.style(f"  {index}. {group.song.name}", "bold")
-                + self.ui.style(f" — {group.song.singer}", "dim")
-                + self.ui.style(f"  ({group.count} playlists)", "yellow")
+                self.ui.colourise(f"  {group.song.name}", "bold")
+                + self.ui.colourise(f" by {group.song.singer}", "dim")
             )
-            for occurrence in group.occurrences:
-                self.ui.write(
-                    f"       • playlist '{occurrence.playlist}', song #{occurrence.position}"
+            for playlist_name, number in group.places:
+                self.ui.write(f"      playlist '{playlist_name}', song {number}")
+                if playlist_name not in names:
+                    names.append(playlist_name)
+        self.ui.blank()
+        self.ui.info("Playlists containing a repeated song: " + ", ".join(names))
+
+    # -- 7. sort playlists -------------------------------------------------
+    def sort_playlists(self):
+        """Sort the playlists alphabetically by name."""
+        playlists = self.library.sort_by_name()
+        self.save()
+        self.ui.success(f"Sorted {plural(len(playlists), 'playlist')} by name.")
+        self.ui.write_lines([f"  {number}. {p.name}" for number, p in enumerate(playlists, 1)])
+
+    # -- 8. sort songs -----------------------------------------------------
+    def sort_songs(self):
+        """Sort songs by name, in every playlist or in one chosen playlist."""
+        if not self.library.song_count:
+            raise ValidationError("There are no songs to sort yet.")
+
+        if self.ui.choose("Sort songs in", ["All playlists", "One playlist"]) == "All playlists":
+            count = 0
+            for playlist in self.library:
+                if playlist.songs:
+                    playlist.sort_by_name()
+                    count += 1
+            self.save()
+            self.ui.success(f"Sorted the songs in {plural(count, 'playlist')}.")
+            self.ui.show_library(self.library.playlists)
+        else:
+            playlist = self.choose_playlist()
+            if not playlist.songs:
+                raise ValidationError(f"Playlist '{playlist.name}' has no songs to sort.")
+            playlist.sort_by_name()
+            self.save()
+            self.ui.success(f"Sorted {plural(len(playlist), 'song')} in '{playlist.name}'.")
+            self.ui.show_playlist(playlist)
+
+    # -- 9. shuffle --------------------------------------------------------
+    def shuffle_songs(self):
+        """Shuffle the song order, in every playlist or in one chosen playlist."""
+        if not self.library.song_count:
+            raise ValidationError("There are no songs to shuffle yet.")
+
+        if self.ui.choose("Shuffle songs in", ["All playlists", "One playlist"]) == "All playlists":
+            count = 0
+            for playlist in self.library:
+                if len(playlist) > 1:
+                    playlist.shuffle(self.rng)
+                    count += 1
+            self.save()
+            self.ui.success(f"Shuffled the songs in {plural(count, 'playlist')}.")
+            self.ui.show_library(self.library.playlists)
+        else:
+            playlist = self.choose_playlist()
+            if len(playlist) < 2:
+                raise ValidationError(
+                    f"Playlist '{playlist.name}' needs at least two songs to shuffle."
                 )
-        self.ui.blank()
-        self.ui.info("Playlists containing a duplicated song: " + ", ".join(report.playlists))
+            playlist.shuffle(self.rng)
+            self.save()
+            self.ui.success(f"Shuffled {plural(len(playlist), 'song')} in '{playlist.name}'.")
+            self.ui.show_playlist(playlist)
 
-    def _handle_sort_playlists(self) -> None:
-        """Option 7: sort playlists alphabetically by name."""
-        result = self.service.sort_playlists()
-        self.ui.success(result.message)
-        self.ui.write_lines(result.details)
-
-    def _handle_sort_songs(self) -> None:
-        """Option 8: sort songs by title, in all playlists or just one."""
-        scope = self.ui.choose(
-            "  Sort songs in which playlist?",
-            ["All playlists", "One playlist"],
-        )
-        if scope == "All playlists":
-            result = self.service.sort_songs()
-            self.ui.success(result.message)
-        else:
-            name = self._choose_playlist()
-            result = self.service.sort_songs(name)
-            self.ui.success(result.message)
-            self.ui.write_lines(result.details)
-
-    def _handle_shuffle_songs(self) -> None:
-        """Option 9: shuffle song order, in all playlists or just one."""
-        scope = self.ui.choose(
-            "  Shuffle songs in which playlist?",
-            ["All playlists", "One playlist"],
-        )
-        if scope == "All playlists":
-            result = self.service.shuffle_songs()
-            self.ui.success(result.message)
-            self.ui.render_library(self.service.list_playlists())
-        else:
-            name = self._choose_playlist()
-            result = self.service.shuffle_songs(name)
-            self.ui.success(result.message)
-            self.ui.write_lines(result.details)
-
-    def _handle_export(self) -> None:
-        """Option 10: export playlists and songs to a readable text file."""
-        names = self.service.playlist_names()
-        if not names:
+    # -- 10. export --------------------------------------------------------
+    def export_playlists(self):
+        """Export the playlists and their songs to a readable file."""
+        if not len(self.library):
             raise ValidationError("There are no playlists to export.")
-        scope = self.ui.choose(
-            "  Export what?",
-            ["All playlists", "One playlist"],
-        )
-        playlist_name = None if scope == "All playlists" else self._choose_playlist()
 
-        fmt_label = self.ui.choose("  File format", [label for label, _ in EXPORT_FORMATS])
-        # Explicit label → format-key mapping; never parse user-facing text.
-        fmt_key = dict(EXPORT_FORMATS)[fmt_label]
-
-        extension = FORMAT_EXTENSIONS[fmt_key]
-        default_path = (
-            f"exports/playlists{extension}"
-            if playlist_name is None
-            else f"exports/{playlist_name}{extension}"
-        )
-        path_text = self.ui.ask_text(
-            "  Output file path", default=default_path, max_length=200
-        )
-        path = Path(path_text).expanduser()
-
-        self.ui.section("Preview")
-        self.ui.write(self.service.preview_export(playlist_name).rstrip())
-        self.ui.blank()
-        exported = self.service.export_to_file(path, fmt=fmt_key, playlist_name=playlist_name)
-        self.ui.success(f"Exported to '{exported}' ({fmt_key} format).")
-        self.ui.hint("Open the file in any text editor to verify the layout.")
-
-    def _handle_import(self) -> None:
-        """Option 12: download/import playlists from a text, CSV or JSON file."""
-        self.ui.section("Import a playlist file")
-        self.ui.hint("Supported: .txt / .playlist (Song | Singer | Genre), .csv, .json")
-        self.ui.hint("Try the bundled sample: samples/road_trip.txt")
-        path_text = self.ui.ask_text("  File path", max_length=200)
-        report, merged = self.service.import_from_file(path_text)
-        self.ui.success(report.summary())
-        self.ui.write_lines([f"  • {issue}" for issue in merged.issues])
-        self.ui.info(merged.summary())
-        if merged.created:
-            self.ui.write(f"    new playlists      : {', '.join(merged.created)}")
-        if merged.updated:
-            self.ui.write(f"    merged into        : {', '.join(merged.updated)}")
-
-    def _handle_create_playlist(self) -> None:
-        """Option 13: create an empty playlist."""
-        name = self.ui.ask_text("  New playlist name", max_length=60)
-        result = self.service.create_playlist(name)
-        self.ui.success(result.message)
-
-    def _handle_demo_data(self) -> None:
-        """Option 14: load a realistic demo library (idempotent)."""
-        from .demo_data import populate_demo_library
-
-        created = populate_demo_library(self.service)
-        if created:
-            self.ui.success("Loaded demo library: " + ", ".join(created) + ".")
+        if self.ui.choose("Export", ["All playlists", "One playlist"]) == "All playlists":
+            playlists = self.library.playlists
+            file_stem = "playlists"
         else:
-            self.ui.info("Demo playlists already exist - nothing was changed.")
-        self.ui.render_library(self.service.list_playlists())
+            playlist = self.choose_playlist()
+            playlists = [playlist]
+            file_stem = playlist.name
+
+        labels = [label for label, _, _ in EXPORT_FORMATS]
+        chosen_label = self.ui.choose("File format", labels)
+        label, fmt, extension = next(item for item in EXPORT_FORMATS if item[0] == chosen_label)
+
+        default_path = f"exports/{safe_filename(file_stem)}{extension}"
+        path = Path(self.ui.ask_text("Output file path", default=default_path, max_length=200))
+
+        self.ui.section("Preview of the text report")
+        self.ui.write(render_text(playlists).rstrip())
+        self.ui.blank()
+
+        written = export_library(playlists, path, fmt)
+        self.ui.success(f"Exported to '{written}' in {label.lower()} format.")
+
+    # -- 11. show everything -----------------------------------------------
+    def show_everything(self):
+        """Show every playlist with its songs and the totals."""
+        self.ui.section("Library")
+        self.ui.show_library(self.library.playlists)
+        self.ui.blank()
+        self.ui.info(
+            f"{plural(len(self.library), 'playlist')}, "
+            f"{plural(self.library.song_count, 'song')}."
+        )
+
+    # -- 12. import --------------------------------------------------------
+    def import_playlist(self):
+        """Download (import) playlists from a text, CSV or JSON file.
+
+        An imported playlist whose name already exists is merged into the
+        existing one, and songs that are already there are skipped, so nothing
+        is ever overwritten.
+        """
+        self.ui.section("Import a playlist from a file")
+        self.ui.hint("Text, CSV or JSON. For example: samples/road_trip.txt")
+        path = self.ui.ask_text("File path", max_length=200)
+
+        playlists = read_playlist_file(path)
+        added = 0
+        skipped = 0
+        for incoming in playlists:
+            if self.library.has(incoming.name):
+                target = self.library.get(incoming.name)
+            else:
+                target = self.library.create(incoming.name)
+            for song in incoming:
+                try:
+                    target.add_song(Song(song.name, song.singer, song.genre))
+                    added += 1
+                except ValidationError:
+                    skipped += 1
+
+        self.save()
+        self.ui.success(
+            f"Read {plural(len(playlists), 'playlist')} from '{path}'."
+        )
+        self.ui.info(f"{plural(added, 'song')} added, {plural(skipped, 'duplicate')} skipped.")
+        self.ui.show_library(self.library.playlists)
+
+    # -- 13. create a playlist ---------------------------------------------
+    def create_playlist(self):
+        """Create a new, empty playlist."""
+        name = self.ui.ask_text("New playlist name", max_length=60)
+        playlist = self.library.create(name)
+        self.save()
+        self.ui.success(f"Created playlist '{playlist.name}'.")
 
 
-def main(argv: list[str] | None = None) -> int:
-    """Command-line entry point used by ``python -m playlist_sorter``.
+def main(argv=None):
+    """Start the program from the command line.
 
-    Supports three convenience flags used for marking/demonstration:
-
-    ``--data PATH``   use an alternative JSON data file
-    ``--ephemeral``   run against an in-memory library (nothing is saved)
-    ``--no-colour``   disable ANSI colours (useful when recording a demo)
+    ``--data PATH``  use a different data file (default ``data/library.json``)
+    ``--no-colour``  turn off the colours (useful when recording the demo)
     """
-    import argparse
-
     parser = argparse.ArgumentParser(
         prog="playlist-sorter",
-        description="Console-based music playlist sorter (coursework edition).",
+        description="Console-based music playlist sorter.",
     )
-    parser.add_argument("--data", default="data/library.json", help="path to the JSON data file")
-    parser.add_argument("--ephemeral", action="store_true", help="keep all data in memory only")
-    parser.add_argument("--no-colour", "--no-color", dest="no_colour", action="store_true", help="disable ANSI colour output")
+    parser.add_argument(
+        "--data", default="data/library.json", help="where to save the playlists"
+    )
+    parser.add_argument(
+        "--no-colour", "--no-color", dest="no_colour", action="store_true",
+        help="do not print colours",
+    )
     args = parser.parse_args(argv)
 
-    ui = ConsoleUI(colour=False if args.no_colour else "auto")
+    ui = Console(colour=False if args.no_colour else "auto")
+    storage = JsonStorage(args.data)
     try:
-        # Constructing the service reads the data file, which can legitimately
-        # fail (unreadable file, corrupted JSON).  Keep it inside the handler so
-        # the user gets a clean message and exit code 2 instead of a traceback.
-        if args.ephemeral:
-            service = PlaylistService.in_memory()
-        else:
-            from .services import build_service
-
-            service = build_service(args.data)
-
-        app = MusicPlaylistApp(service=service, ui=ui)
-        return app.run()
-    except PlaylistSorterError as exc:  # e.g. data file unreadable at start-up
-        ui.error(str(exc))
+        library = storage.load()
+    except PlaylistError as error:
+        ui.error(str(error))
         return 2
-    except SessionTerminated as exc:  # Ctrl-C before the login screen finished
-        ui.info(str(exc))
-        return 0
+
+    app = MusicPlaylistApp(library=library, storage=storage, ui=ui)
+    return app.run()
