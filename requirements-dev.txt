@@ -9,6 +9,6 @@
 # Required to run the automated test suite:
 pytest>=7.4
 
-# Optional: coverage report (used to produce the "92% statement coverage"
+# Optional: coverage report (used to produce the "99% statement coverage"
 # figure quoted in the README and in docs/MARKING_SCHEME.md).
 pytest-cov>=4.1

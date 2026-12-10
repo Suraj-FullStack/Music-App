@@ -10,7 +10,7 @@ pip install -r requirements-dev.txt
 python3 -m pytest -q
 ```
 
-Result: **153 passed**.
+Result: **249 passed, 99% coverage**.
 
 ---
 
@@ -91,7 +91,7 @@ grep -c "def " playlist_sorter/*.py
 | 10 | Export to a readable file | `fileio.render_text`, `export_library` | `test_export_ends_with_one_line_per_playlist`, `test_option_10_exports_a_text_file` |
 | 11 | A numbered menu to choose from | `MENU`, `app.menu_loop` | `test_the_menu_lists_every_option` |
 | — | Download/import a playlist from a file | `fileio.read_playlist_file` | `test_option_12_imports_a_text_file`, `test_option_12_merges_into_an_existing_playlist` |
-| — | Automated testing (10%) | 153 tests | the whole `tests/` folder |
+| — | Automated testing (10%) | 249 tests | the whole `tests/` folder |
 
 Details worth mentioning in the demonstration:
 
@@ -110,14 +110,15 @@ Details worth mentioning in the demonstration:
 
 ```
 tests/test_utils.py     10   the small helpers
-tests/test_models.py    45   songs, playlists, duplicates, library rules
+tests/test_models.py    55   songs, playlists, duplicates, library rules
 tests/test_auth.py      13   the password and the lock-out
-tests/test_storage.py   10   saving, loading, backups, broken files
-tests/test_io.py        29   importing three formats, and the export report
-tests/test_app.py       39   the whole menu, driven by scripted answers
+tests/test_storage.py   12   saving, loading, backups, broken files
+tests/test_io.py        49   importing three formats, and the export report
+tests/test_ui.py        43   printing, colour, prompts, tables, retry loops
+tests/test_app.py       60   the whole menu, driven by scripted answers
 tests/test_cli.py        7   the real program, run as a subprocess
                        ---
-                       153
+                       249
 ```
 
 What the tests show:

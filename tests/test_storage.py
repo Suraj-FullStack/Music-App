@@ -76,3 +76,22 @@ def test_text_is_saved_as_utf8(storage):
     storage.save(Library([Playlist("Café Playlist", [Song("Señorita", "Shakira", "Pop")])]))
     loaded = storage.load()
     assert loaded.names == ["Café Playlist"]
+
+
+def test_a_folder_in_the_way_is_reported_instead_of_crashing(tmp_path):
+    # The path is a folder, so writing the temporary file next to it fails.
+    folder = tmp_path / "library.json"
+    folder.mkdir()
+    storage = JsonStorage(folder)
+    with pytest.raises(FileError):
+        storage.save(Library([Playlist("Road Trip")]))
+
+
+def test_a_save_that_never_created_a_temporary_file_is_reported(tmp_path):
+    # A plain file sits where the folder should go, so making the folder fails
+    # before any temporary file exists.
+    blocker = tmp_path / "blocker"
+    blocker.write_text("not a folder", encoding="utf-8")
+    storage = JsonStorage(blocker / "library.json")
+    with pytest.raises(FileError):
+        storage.save(Library([Playlist("Road Trip")]))

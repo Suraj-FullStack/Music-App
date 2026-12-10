@@ -17,6 +17,7 @@ class JsonStorage:
     """Read and write a :class:`Library` as a JSON file."""
 
     def __init__(self, path, backup=True):
+        """Remember where the data file lives and whether to keep a backup."""
         self.path = Path(path)
         self.backup = backup
 
@@ -52,13 +53,16 @@ class JsonStorage:
 
     def save(self, library):
         """Write ``library`` to disk, keeping a backup of the older file."""
-        if self.backup and self.path.exists():
-            shutil.copy2(self.path, self.path.with_suffix(self.path.suffix + ".bak"))
-
         # Write to a temporary file first, then swap it in.  If the program is
         # closed halfway through, the old data file is still intact.
         temp = self.path.with_suffix(self.path.suffix + ".tmp")
         try:
+            # The backup is made inside the try as well: a read-only folder or
+            # a directory in the way should be reported like any other save
+            # problem instead of crashing with a raw error.
+            if self.backup and self.path.is_file():
+                shutil.copy2(self.path, self.path.with_suffix(self.path.suffix + ".bak"))
+
             self.path.parent.mkdir(parents=True, exist_ok=True)
             temp.write_text(
                 json.dumps(library.to_dict(), indent=2, ensure_ascii=False) + "\n",

@@ -389,3 +389,184 @@ def test_choosing_a_song_from_an_empty_playlist_is_an_error():
 def test_an_unknown_option_is_reported():
     app, console, _ = run_menu(["99"])
     assert "choose a number from the menu" in console.text()
+
+
+# ---------------------------------------------------------------------------
+# The paths that are easy to miss: locking out, saving, empty libraries
+# ---------------------------------------------------------------------------
+def test_a_locked_account_ends_the_program_with_code_1():
+    app, console = build(
+        ["user123", "wrong", "user123", "wrong", "user123", "wrong"], signed_in=False
+    )
+    assert app.run() == 1
+    assert "locked" in console.text().lower()
+
+
+def test_saving_does_nothing_when_there_is_no_data_file():
+    app, _ = build([], signed_in=False)
+    app.save()  # no storage was given, so this must simply do nothing
+    assert app.storage is None
+
+
+def test_saving_writes_the_library(tmp_path):
+    from playlist_sorter.storage import JsonStorage
+
+    storage = JsonStorage(tmp_path / "library.json")
+    console = FakeConsole([])
+    ui = Console(output=console.output, input_fn=console.input, colour=False)
+    app = MusicPlaylistApp(
+        library=Library([Playlist("Road Trip", [Song("Africa", "Toto", "Rock")])]),
+        storage=storage,
+        login=Login(),
+        ui=ui,
+    )
+    app.login.signed_in = True
+    app.save()
+    assert storage.load().names == ["Road Trip"]
+
+
+def test_choosing_a_playlist_when_there_are_none_is_an_error(library):
+    app, _ = build([], library=library)
+    with pytest.raises(ValidationError):
+        app.choose_playlist()
+
+
+def test_a_playlist_number_that_is_too_big_asks_again():
+    app, console = build(["9", "1"], library=Library([Playlist("Road Trip")]))
+    assert app.choose_playlist().name == "Road Trip"
+    assert "Please type a number from 1 to 1" in console.text()
+
+
+def test_option_8_needs_at_least_one_song(library):
+    app, console, _ = run_menu(["8"], library=library)
+    assert "no songs to sort" in console.text()
+
+
+def test_option_9_needs_at_least_one_song(library):
+    app, console, _ = run_menu(["9"], library=library)
+    assert "no songs to shuffle" in console.text()
+
+
+def test_option_8_reports_a_playlist_with_no_songs():
+    library = Library([Playlist("Empty"), Playlist("Mix", [Song("Africa", "Toto")])])
+    app, console, _ = run_menu(["8", "2", "Empty"], library=library)
+    assert "has no songs to sort" in console.text()
+
+
+def test_option_9_reports_a_playlist_with_one_song():
+    library = Library([Playlist("Mix", [Song("Africa", "Toto")])])
+    app, console, _ = run_menu(["9", "2", "Mix"], library=library)
+    assert "needs at least two songs to shuffle" in console.text()
+
+
+def test_option_10_can_export_one_playlist_as_csv(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    library = Library([Playlist("Road Trip", [Song("Africa", "Toto", "Rock")])])
+    # 2 = one playlist, then CSV is the second file format.
+    app, console, _ = run_menu(
+        ["10", "2", "Road Trip", "2", "out.csv"], library=library
+    )
+    assert (tmp_path / "out.csv").exists()
+    assert "Exported to" in console.text()
+
+
+def test_option_10_can_export_as_json(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    library = Library([Playlist("Road Trip", [Song("Africa", "Toto", "Rock")])])
+    app, console, _ = run_menu(["10", "1", "3", "out.json"], library=library)
+    assert "Exported to" in console.text()
+    assert '"playlists"' in (tmp_path / "out.json").read_text(encoding="utf-8")
+
+
+def test_option_10_writes_the_default_path(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    library = Library([Playlist("Road Trip", [Song("Africa", "Toto", "Rock")])])
+    app, _, _ = run_menu(["10", "1", "1", ""], library=library)
+    assert (tmp_path / "exports" / "playlists.txt").exists()
+
+
+def test_option_9_can_shuffle_a_single_playlist():
+    library = Library([Playlist("Mix", [Song("Africa", "Toto"), Song("Sunset", "The Midnight")])])
+    app, console, _ = run_menu(["9", "2", "Mix"], library=library)
+    assert "Shuffled 2 songs in 'Mix'" in console.text()
+    assert len(app.library.get("Mix")) == 2
+
+
+def test_signing_out_while_an_option_asks_for_input_ends_the_session(monkeypatch):
+    app, _ = build([], signed_in=True)
+    from playlist_sorter.errors import SessionTerminated
+
+    def stop():
+        raise SessionTerminated("Stopped by the user (Ctrl-C).")
+
+    monkeypatch.setattr(app, "create_playlist", stop)
+    app.ui._input = lambda prompt="": "13"
+    with pytest.raises(SessionTerminated):
+        app.menu_loop()
+
+
+def test_option_8_sorts_all_playlists_even_when_one_is_empty():
+    library = Library([Playlist("Empty"), Playlist("Mix", [Song("Zed", "A")])])
+    app, console, _ = run_menu(["8", "1"], library=library)
+    assert "Sorted the songs in 1 playlist" in console.text()
+
+
+def test_option_9_shuffles_all_playlists_even_when_one_has_one_song():
+    library = Library([Playlist("Solo", [Song("Only", "A")]), Playlist("Pair", [Song("B", "X"), Song("A", "Y")])])
+    app, console, _ = run_menu(["9", "1"], library=library)
+    assert "Shuffled the songs in 1 playlist" in console.text()
+
+
+def test_the_password_is_hidden_in_a_real_terminal(monkeypatch):
+    app, _ = build([], signed_in=True)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
+    monkeypatch.setattr("getpass.getpass", lambda prompt="": RIGHT_PASSWORD)
+    assert app.read_password() == RIGHT_PASSWORD
+
+
+def test_a_hidden_password_prompt_falls_back_when_it_is_interrupted(monkeypatch):
+    app, console = build([RIGHT_PASSWORD], signed_in=True)
+
+    def interrupted(prompt=""):
+        raise EOFError
+
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
+    monkeypatch.setattr("getpass.getpass", interrupted)
+    assert app.read_password() == RIGHT_PASSWORD
+
+
+# ---------------------------------------------------------------------------
+# Starting from the command line
+# ---------------------------------------------------------------------------
+def test_main_reads_the_data_file_it_is_given(tmp_path):
+    from playlist_sorter.app import main
+
+    data_file = tmp_path / "library.json"
+    # Sign in, create a playlist, press Enter at the pause, then sign out.
+    answers = iter([RIGHT_USER, RIGHT_PASSWORD, "13", "Chill", "", "0"])
+
+    import builtins
+
+    original_input = builtins.input
+    builtins.input = lambda prompt="": next(answers)
+    try:
+        assert main(["--data", str(data_file), "--no-colour"]) == 0
+    finally:
+        builtins.input = original_input
+
+    assert data_file.exists()
+
+
+def test_main_reports_a_broken_data_file_and_returns_2(tmp_path):
+    from playlist_sorter.app import main
+
+    data_file = tmp_path / "library.json"
+    data_file.write_text("{ not json", encoding="utf-8")
+    assert main(["--data", str(data_file), "--no-colour"]) == 2
+
+
+def test_main_rejects_an_unknown_argument(tmp_path):
+    from playlist_sorter.app import main
+
+    with pytest.raises(SystemExit):
+        main(["--nonsense"])

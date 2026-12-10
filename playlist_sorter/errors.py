@@ -13,6 +13,7 @@ class ValidationError(PlaylistError):
     """Raised when input, or something read from a file, is not valid."""
 
     def __init__(self, message, field=None):
+        """Store the message, and optionally which field caused the problem."""
         super().__init__(message)
         self.field = field
 

@@ -81,8 +81,22 @@ def read_text(text, default_name="Imported Playlist"):
             name = line.split(":", 1)[1].strip()
             if not name:
                 continue
-            current = Playlist(name)
-            playlists.append(current)
+            try:
+                new_playlist = Playlist(name)
+            except ValidationError:
+                # The name is too long or otherwise unusable.  Skip the header
+                # rather than aborting the whole file, so one bad line does not
+                # throw away everything else that was read correctly.
+                current = None
+                continue
+            # The same playlist can be named more than once in one file; keep
+            # adding to the first one instead of creating a duplicate.
+            existing = next((p for p in playlists if p.key == new_playlist.key), None)
+            if existing is not None:
+                current = existing
+            else:
+                current = new_playlist
+                playlists.append(current)
             continue
 
         fields = _split_fields(line)
@@ -157,6 +171,7 @@ def read_csv(text, source="the CSV file"):
             continue
 
         def value(index):
+            """Read one cell from the row, or "" if the row is too short."""
             if index is None or index >= len(row):
                 return ""
             return row[index].strip()

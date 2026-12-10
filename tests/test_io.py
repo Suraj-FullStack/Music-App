@@ -223,3 +223,136 @@ def test_export_rejects_an_unknown_format(tmp_path, playlists):
 def test_export_reports_an_unwritable_path(playlists):
     with pytest.raises(FileError):
         export_library(playlists, "/proc/not-allowed/out.txt", "text")
+
+
+# ---------------------------------------------------------------------------
+# Bad files: unreadable text, empty files, odd JSON
+# ---------------------------------------------------------------------------
+def test_a_file_that_is_not_text_is_reported(tmp_path):
+    path = tmp_path / "picture.txt"
+    path.write_bytes(b"\xff\xfe\x00\x00binary")
+    with pytest.raises(FileError):
+        read_playlist_file(path)
+
+
+def test_a_json_file_is_read_as_json(tmp_path):
+    path = tmp_path / "list.json"
+    path.write_text(json.dumps({"playlists": [{"name": "Mix", "songs": []}]}), encoding="utf-8")
+    assert [playlist.name for playlist in read_playlist_file(path)] == ["Mix"]
+
+
+def test_an_empty_csv_is_reported():
+    with pytest.raises(FileError):
+        read_csv("")
+
+
+def test_a_playlist_header_with_no_name_is_skipped():
+    text = "Playlist:\nAfrica | Toto | Rock\n"
+    playlists = read_text(text, "Fallback")
+    assert playlists[0].name == "Fallback"
+    assert len(playlists[0]) == 1
+
+
+def test_a_playlist_name_that_is_too_long_is_skipped():
+    # One unusable header must not throw away the rest of the file.
+    text = "Playlist: " + "x" * 200 + "\nPlaylist: Good\nAfrica | Toto | Rock\n"
+    playlists = read_text(text)
+    assert [playlist.name for playlist in playlists] == ["Good"]
+    assert playlists[0].songs[0].name == "Africa"
+
+
+def test_the_same_playlist_named_twice_is_merged():
+    text = "Playlist: Mix\nAfrica | Toto | Rock\nPlaylist: Mix\nSunset | The Midnight | Synthwave\n"
+    playlists = read_text(text)
+    assert len(playlists) == 1
+    assert len(playlists[0]) == 2
+
+
+def test_a_csv_row_with_no_playlist_uses_the_one_above():
+    text = "playlist,song,singer,genre\nMix,Africa,Toto,Rock\n,Sunset,The Midnight,Synthwave\n"
+    playlists = read_csv(text)
+    assert len(playlists[0]) == 2
+
+
+def test_a_csv_row_before_any_playlist_is_skipped():
+    text = "playlist,song,singer,genre\n,Africa,Toto,Rock\nMix,Sunset,The Midnight,Synthwave\n"
+    playlists = read_csv(text)
+    assert len(playlists) == 1
+    assert len(playlists[0]) == 1
+
+
+def test_a_csv_row_with_a_bad_song_is_skipped():
+    text = "playlist,song,singer,genre\nMix,,Toto,Rock\nMix,Sunset,The Midnight,Synthwave\n"
+    playlists = read_csv(text)
+    assert len(playlists[0]) == 1
+
+
+def test_a_csv_with_no_usable_songs_is_reported():
+    with pytest.raises(FileError):
+        read_csv("playlist,song,singer,genre\nMix,,,\n")
+
+
+def test_json_that_is_not_a_list_is_reported():
+    with pytest.raises(FileError):
+        read_json('"just a string"')
+
+
+def test_json_with_no_valid_playlists_is_reported():
+    with pytest.raises(FileError):
+        read_json(json.dumps({"playlists": [{"songs": []}]}))
+
+
+def test_json_skips_a_broken_playlist_but_keeps_the_good_one():
+    text = json.dumps({"playlists": [{"songs": []}, {"name": "Mix", "songs": []}]})
+    assert [playlist.name for playlist in read_json(text)] == ["Mix"]
+
+
+def test_a_csv_export_lists_an_empty_playlist():
+    text = render_csv([Playlist("Empty")])
+    assert "Empty,0,," in text
+
+
+def test_a_text_line_with_only_a_genre_is_skipped():
+    text = "Playlist: Mix\nAfrica | Toto | Rock\nJustAName\n"
+    playlists = read_text(text)
+    assert len(playlists[0]) == 1
+
+
+def test_a_csv_with_a_missing_column_does_not_crash():
+    # No "genre" column at all, so the genre falls back to Unknown.
+    text = "playlist,song,singer\nMix,Africa,Toto\n"
+    playlists = read_csv(text)
+    assert playlists[0].songs[0].genre == "Unknown"
+
+
+def test_a_csv_with_short_rows_does_not_crash():
+    # The first row is missing the last two cells entirely.
+    text = "playlist,song,singer,genre\nMix,Africa\nMix,Sunset,The Midnight,Synthwave\n"
+    playlists = read_csv(text)
+    assert len(playlists[0]) == 1
+
+
+def test_blank_csv_rows_are_skipped():
+    text = "playlist,song,singer,genre\n\nMix,Africa,Toto,Rock\n\n"
+    playlists = read_csv(text)
+    assert len(playlists[0]) == 1
+
+
+def test_a_song_line_whose_name_is_too_long_is_skipped():
+    # A 150-character title is rejected by Song, so the line is dropped.
+    text = "Playlist: Mix\n" + "a" * 150 + " | Toto | Rock\n"
+    with pytest.raises(FileError):
+        read_text(text)
+
+
+def test_a_file_that_cannot_be_opened_is_reported(tmp_path, monkeypatch):
+    path = tmp_path / "locked.txt"
+    path.write_text("Playlist: Mix\nAfrica | Toto | Rock\n", encoding="utf-8")
+
+    def refuse(self, *args, **kwargs):
+        raise PermissionError("permission denied")
+
+    monkeypatch.setattr("pathlib.Path.read_text", refuse)
+    with pytest.raises(FileError) as problem:
+        read_playlist_file(path)
+    assert "Could not read" in str(problem.value)

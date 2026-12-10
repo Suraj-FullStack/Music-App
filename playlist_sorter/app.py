@@ -66,6 +66,12 @@ class MusicPlaylistApp:
     """
 
     def __init__(self, library=None, storage=None, login=None, ui=None, rng=None):
+        """Set up the application, one collaborator at a time.
+
+        Every argument has a sensible default, so the program itself only has
+        to pass ``library``, ``storage`` and ``ui``.  The tests pass their own
+        ``ui`` (to feed in answers) and ``rng`` (for a repeatable shuffle).
+        """
         self.library = library or Library()
         self.storage = storage
         self.login = login or Login()

@@ -35,6 +35,13 @@ class Console:
     """A small helper for printing messages and asking questions."""
 
     def __init__(self, output=None, input_fn=None, colour="auto"):
+        """Set up the console.
+
+        ``output`` and ``input_fn`` can be swapped out so the tests can feed
+        in answers and read back what was printed, without a real keyboard.
+        ``colour`` is normally left as "auto", which turns colour on only when
+        the output is a real terminal.
+        """
         self._output = output or print
         self._input = input_fn or input
         # When a different input function is supplied (as the tests do) nobody

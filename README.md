@@ -12,7 +12,7 @@ test suite.
 |---|---|
 | **Language** | Python 3.10+ (standard library only) |
 | **Interface** | Console / terminal — text in, text out |
-| **Tests** | 153 automated tests |
+| **Tests** | 249 automated tests, 99% coverage |
 | **Data storage** | One JSON file (`data/library.json`) |
 
 ---
@@ -67,7 +67,7 @@ styling work, so the marks can go on:
 * automated testing.
 
 Text interfaces are also easy to test automatically: text goes in, text comes out. That is
-exactly how the 153 tests in this project work.
+exactly how the 249 tests in this project work.
 
 ### Opening a terminal
 
@@ -174,7 +174,7 @@ python3 -m pytest -q
 You should see:
 
 ```
-153 passed in 0.59s
+249 passed in 1.00s
 ```
 
 > On Windows use `python -m pytest -q` if `python3` is not recognised.
@@ -344,16 +344,17 @@ python3 -m pytest tests/test_models.py # one file
 python3 -m pytest -k duplicate        # tests with "duplicate" in the name
 ```
 
-**Current result: 153 passed.**
+**Current result: 249 passed, 99% coverage.**
 
 | Test file | Tests | What it covers |
 |---|---:|---|
 | `tests/test_utils.py` | 10 | Tidying text, natural sorting, padding |
-| `tests/test_models.py` | 45 | Songs, playlists, duplicates, library rules |
+| `tests/test_models.py` | 55 | Songs, playlists, duplicates, library rules |
 | `tests/test_auth.py` | 13 | Password hashing, attempt counting, the 5-minute lock |
-| `tests/test_storage.py` | 10 | Saving and loading JSON, backups, broken files |
-| `tests/test_io.py` | 29 | Text / CSV / JSON import and the export report |
-| `tests/test_app.py` | 39 | The whole menu, driven by scripted answers |
+| `tests/test_storage.py` | 12 | Saving and loading JSON, backups, broken files |
+| `tests/test_io.py` | 49 | Text / CSV / JSON import and the export report |
+| `tests/test_ui.py` | 43 | Printing, colour, prompts, tables, retry loops |
+| `tests/test_app.py` | 60 | The whole menu, driven by scripted answers |
 | `tests/test_cli.py` | 7 | `python -m playlist_sorter` as a real program |
 
 The brief asks for at least five features to be tested automatically; every option in the
@@ -412,7 +413,7 @@ Music-App/
 │   ├── ui.py                 # printing to the screen, asking questions
 │   ├── utils.py              # small helpers used in several places
 │   └── errors.py             # the errors the program raises on purpose
-├── tests/                    # 153 automated tests
+├── tests/                    # 249 automated tests
 ├── samples/                  # example files to import
 ├── demo/demo_run.py          # a narrated demonstration you can record
 ├── docs/                     # demonstration script, marking-scheme notes

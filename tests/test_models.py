@@ -289,3 +289,57 @@ def test_library_survives_a_round_trip_to_a_dictionary(sample_library):
 def test_library_from_dict_rejects_a_bad_document():
     with pytest.raises(ValidationError):
         Library.from_dict({"nope": True})
+
+
+# ---------------------------------------------------------------------------
+# Input checking and the less common failure paths
+# ---------------------------------------------------------------------------
+def test_clean_rejects_a_value_that_is_not_text():
+    with pytest.raises(ValidationError):
+        Song(12345, "Toto", "Rock")
+
+
+def test_clean_rejects_text_that_is_too_long():
+    with pytest.raises(ValidationError):
+        Song("A" * 200, "Toto", "Rock")
+
+
+def test_a_song_does_not_match_an_empty_search():
+    song = Song("Africa", "Toto", "Rock")
+    assert not song.matches("")
+
+
+def test_describe_reads_as_one_line():
+    assert Song("Africa", "Toto", "Rock").describe() == "Africa by Toto (Rock)"
+
+
+def test_song_from_dict_rejects_a_value_that_is_not_an_object():
+    with pytest.raises(ValidationError):
+        Song.from_dict("Africa")
+
+
+def test_index_of_rejects_an_empty_answer():
+    playlist = Playlist("Road Trip", [Song("Africa", "Toto", "Rock")])
+    with pytest.raises(ValidationError):
+        playlist.index_of("   ")
+
+
+def test_remove_rejects_a_song_number_that_does_not_exist():
+    playlist = Playlist("Road Trip", [Song("Africa", "Toto", "Rock")])
+    with pytest.raises(NotFoundError):
+        playlist.remove(5)
+
+
+def test_playlist_from_dict_needs_a_name():
+    with pytest.raises(ValidationError):
+        Playlist.from_dict({"songs": []})
+
+
+def test_get_rejects_an_empty_name(library):
+    with pytest.raises(ValidationError):
+        library.get("   ")
+
+
+def test_library_from_dict_rejects_a_document_that_is_not_an_object():
+    with pytest.raises(ValidationError):
+        Library.from_dict([{"name": "Road Trip"}])

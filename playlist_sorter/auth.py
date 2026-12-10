@@ -39,6 +39,12 @@ class Login:
     """
 
     def __init__(self, clock=None):
+        """Start signed out, with no failed attempts and no lock.
+
+        ``clock`` is a function returning the current time.  Leaving it out
+        uses the real clock; the tests pass in a fake one so they can jump
+        forward five minutes instead of waiting.
+        """
         self._clock = clock or datetime.now
         self.failed_attempts = 0
         self.signed_in = False

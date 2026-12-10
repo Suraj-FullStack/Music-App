@@ -58,6 +58,11 @@ class Song:
     song_id: str = ""
 
     def __post_init__(self):
+        """Check and tidy the fields the moment a Song is created.
+
+        Dataclasses call this automatically after ``__init__``, which means a
+        Song can never exist in an invalid state anywhere in the program.
+        """
         self.name = clean(self.name, "song name")
         self.singer = clean(self.singer, "singer name")
         # Genre is optional; an empty one is stored as "Unknown".
@@ -94,6 +99,7 @@ class Song:
         return f"{self.name} by {self.singer} ({self.genre})"
 
     def to_dict(self):
+        """Return the song as a dictionary so it can be saved as JSON."""
         return {
             "name": self.name,
             "singer": self.singer,
@@ -120,6 +126,7 @@ class Playlist:
     """An ordered list of songs that has its own name."""
 
     def __init__(self, name, songs=None):
+        """Create a playlist, checking the name and adding any given songs."""
         self.name = clean(name, "playlist name", MAX_NAME)
         self.songs = []
         self.created = now_text()
@@ -128,9 +135,11 @@ class Playlist:
             self.add_song(song)
 
     def __len__(self):
+        """Support ``len(playlist)``, which gives the number of songs."""
         return len(self.songs)
 
     def __iter__(self):
+        """Support ``for song in playlist``, in the order the songs are stored."""
         return iter(self.songs)
 
     @property
@@ -210,6 +219,7 @@ class Playlist:
         self.updated = now_text()
 
     def to_dict(self):
+        """Return the playlist, and its songs, as a dictionary for saving."""
         return {
             "name": self.name,
             "created": self.created,
@@ -250,14 +260,17 @@ class Library:
     """All of the user's playlists, looked up by their normalised name."""
 
     def __init__(self, playlists=None):
+        """Build a library, optionally from a list of playlists to start with."""
         self._items = {}
         for playlist in playlists or []:
             self._add(playlist)
 
     def __len__(self):
+        """Support ``len(library)``, which gives the number of playlists."""
         return len(self._items)
 
     def __iter__(self):
+        """Support ``for playlist in library``, in display order."""
         return iter(self._items.values())
 
     # -- looking things up -------------------------------------------------
@@ -294,6 +307,7 @@ class Library:
 
     # -- changing things ---------------------------------------------------
     def _add(self, playlist):
+        """Store a playlist, refusing a name that is already taken."""
         if playlist.key in self._items:
             raise ValidationError(f"A playlist called '{playlist.name}' already exists.")
         self._items[playlist.key] = playlist
@@ -356,6 +370,7 @@ class Library:
 
     # -- saving ------------------------------------------------------------
     def to_dict(self):
+        """Return the whole library as a dictionary ready to be saved as JSON."""
         return {"playlists": [playlist.to_dict() for playlist in self._items.values()]}
 
     @classmethod
