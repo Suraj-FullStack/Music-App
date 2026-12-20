@@ -23,12 +23,14 @@ COLOURS = {
     "reset": "\033[0m",
 }
 
-# Column widths for the song tables printed in the console.
+# Column widths for the song tables printed in the console.  These match the
+# export table in ``fileio.py`` so the screen and the report line up, and are
+# wide enough for realistic singer and genre names.
 W_NUMBER = 4
-W_TITLE = 28
-W_SINGER = 20
-W_GENRE = 12
-LINE_WIDTH = 74
+W_TITLE = 30
+W_SINGER = 26
+W_GENRE = 16
+LINE_WIDTH = 86
 
 
 class Console:

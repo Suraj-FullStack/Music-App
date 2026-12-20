@@ -179,6 +179,25 @@ def test_shuffle_keeps_every_song():
     assert sorted(song.name for song in playlist) == ["A", "B", "C"]
 
 
+def test_shuffle_actually_changes_the_order():
+    # With three songs a plain shuffle can, by chance, land on the same order.
+    # The player must be able to see that something happened, so the shuffle
+    # keeps going until the order differs.
+    playlist = Playlist("Mix", [
+        Song("A", "X", "Pop"), Song("B", "X", "Pop"), Song("C", "X", "Pop"),
+    ])
+    before = [song.name for song in playlist]
+    playlist.shuffle(random.Random(1))
+    assert [song.name for song in playlist] != before
+
+
+def test_shuffle_of_one_song_does_nothing():
+    # A single song cannot be reordered, and the loop must not run for ever.
+    playlist = Playlist("Mix", [Song("A", "X", "Pop")])
+    playlist.shuffle(random.Random(1))
+    assert [song.name for song in playlist] == ["A"]
+
+
 def test_rename_changes_the_name():
     playlist = Playlist("Old", [Song("A", "X", "Pop")])
     playlist.rename("New")

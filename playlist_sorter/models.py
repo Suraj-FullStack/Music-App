@@ -209,8 +209,18 @@ class Playlist:
         self.updated = now_text()
 
     def shuffle(self, rng):
-        """Shuffle the song order using the given random generator."""
-        rng.shuffle(self.songs)
+        """Shuffle the song order, making sure it differs when it possibly can.
+
+        A plain ``rng.shuffle`` can, by chance, leave a short playlist in
+        exactly the same order, which looks to the user as if nothing
+        happened.  Re-shuffling until the order actually changes avoids that.
+        """
+        before = [song.key for song in self.songs]
+        # A playlist with fewer than two different songs cannot change order.
+        if len(set(before)) > 1:
+            # Keep shuffling until the order differs from the old one.
+            while [song.key for song in self.songs] == before:
+                rng.shuffle(self.songs)
         self.updated = now_text()
 
     def rename(self, new_name):

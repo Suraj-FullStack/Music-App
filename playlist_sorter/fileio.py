@@ -29,12 +29,14 @@ from .errors import FileError, ValidationError
 from .models import Playlist, Song
 from .utils import cell, now_text, plural
 
-# Widths of the columns in the exported table.
+# Widths of the columns in the exported table.  The singer and genre columns
+# are wide enough for realistic values such as "Electric Light Orchestra" and
+# "Psychedelic Rock", so the report does not cut names short.
 W_NUMBER = 3
 W_TITLE = 30
-W_SINGER = 20
-W_GENRE = 12
-LINE_WIDTH = 74
+W_SINGER = 26
+W_GENRE = 16
+LINE_WIDTH = 86
 
 
 # ---------------------------------------------------------------------------

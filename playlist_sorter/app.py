@@ -106,7 +106,9 @@ class MusicPlaylistApp:
         """
         self.ui.blank()
         self.ui.title("Music Playlist Sorter", "Please sign in to continue")
-        self.ui.hint(f"Coursework account: {USERNAME} / Givemetheykey123")
+        # The account details are deliberately not printed here: the password
+        # is only ever stored as a hash, so showing it on screen would defeat
+        # the point.  They are written in the README instead.
         self.ui.hint(f"{MAX_ATTEMPTS} failed attempts lock the account for 5 minutes.")
         self.ui.blank()
 

@@ -215,8 +215,19 @@ Option (1-13, 0 to sign out): 12
 File path: samples/road_trip.txt
 ```
 
-That gives you three playlists with a dozen songs in a single step, so options 6, 7, 8, 9
-and 10 all have something to work on immediately.
+That gives you **2 playlists with 9 songs** in a single step, so options 7, 8, 9 and 10
+all have something to work on immediately.
+
+Now import the second sample file, which contains a song that is already in the first:
+
+```
+Option (1-13, 0 to sign out): 12
+File path: samples/chill_vibes.csv
+```
+
+You now have **4 playlists with 17 songs**, and option 6 finds **1 repeated song**
+(*Africa* by Toto, in both *Road Trip* and *Chill Vibes*) — so the duplicate report has
+something real to show.
 
 ---
 
@@ -283,7 +294,7 @@ screen can be checked against the task sheet line by line.
 ==========================================================================
   MUSIC PLAYLIST SORTER  (console edition)
 ==========================================================================
-  Signed in as user123   playlists: 3 | songs: 12 | repeated songs: 1
+  Signed in as user123   playlists: 3 | songs: 8 | repeated songs: 1
 ==========================================================================
     1. Add a song to a playlist
     2. Change song details (name, singer, genre)

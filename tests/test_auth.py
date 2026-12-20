@@ -37,9 +37,19 @@ def test_correct_details_sign_the_user_in():
     assert login.signed_in is True
 
 
-def test_the_username_ignores_capitals_and_spaces():
+def test_the_username_ignores_spaces_around_it():
     login = Login(FakeClock())
-    assert login.attempt("  User123 ", RIGHT_PASSWORD) is True
+    assert login.attempt("  user123  ", RIGHT_PASSWORD) is True
+
+
+def test_the_username_must_match_the_capitals():
+    # The brief gives the account as user123, so "USER123" is not the same
+    # username and must be refused.
+    login = Login(FakeClock())
+    with pytest.raises(AuthError):
+        login.attempt("USER123", RIGHT_PASSWORD)
+    assert login.signed_in is False
+    assert login.failed_attempts == 1
 
 
 def test_a_wrong_password_is_rejected():

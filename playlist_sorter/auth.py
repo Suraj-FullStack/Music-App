@@ -82,7 +82,10 @@ class Login:
         if not username.strip() or not password.strip():
             raise AuthError("Please type both the username and the password.")
 
-        if username.strip().casefold() != USERNAME.casefold():
+        # The username must match exactly, including capital letters.  Only
+        # spaces around it are ignored, because those are easy to type by
+        # accident.
+        if username.strip() != USERNAME:
             self._failed()
             raise AuthError("Wrong username. Please try again.")
 
