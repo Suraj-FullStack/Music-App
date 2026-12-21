@@ -35,6 +35,7 @@ data/*.json
 data/*.json.bak
 data/*.corrupt-*
 data/*.invalid-*
+data/lock.txt
 exports/
 demo-out/
 

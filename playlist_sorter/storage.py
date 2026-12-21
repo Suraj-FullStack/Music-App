@@ -44,12 +44,12 @@ class JsonStorage:
             raise FileError(
                 f"{self.path} was not valid JSON, so it was renamed to "
                 f"{broken.name} and an empty library was loaded."
-            )
+            ) from None
 
         try:
             return Library.from_dict(data)
         except ValidationError as error:
-            raise FileError(f"{self.path} could not be loaded: {error}")
+            raise FileError(f"{self.path} could not be loaded: {error}") from error
 
     def save(self, library):
         """Write ``library`` to disk, keeping a backup of the older file."""
@@ -72,4 +72,4 @@ class JsonStorage:
         except OSError as error:
             if temp.exists():
                 temp.unlink()
-            raise FileError(f"Could not save to {self.path}: {error}")
+            raise FileError(f"Could not save to {self.path}: {error}") from error

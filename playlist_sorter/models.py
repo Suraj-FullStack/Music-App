@@ -11,7 +11,9 @@ to turn themselves into plain dictionaries so they can be saved as JSON.
 They know nothing about menus, files or the keyboard.
 """
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field
+from random import Random
 from uuid import uuid4
 
 from .errors import NotFoundError, PlaylistError, ValidationError
@@ -29,7 +31,7 @@ GENRES = (
 )
 
 
-def clean(value, label, limit=MAX_TEXT):
+def clean(value: str, label: str, limit: int = MAX_TEXT) -> str:
     """Check that ``value`` is usable text and return it tidied up.
 
     Extra spaces are removed, and empty or over-long input raises a
@@ -57,7 +59,7 @@ class Song:
     genre: str = "Unknown"
     song_id: str = ""
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         """Check and tidy the fields the moment a Song is created.
 
         Dataclasses call this automatically after ``__init__``, which means a
@@ -71,7 +73,7 @@ class Song:
             self.song_id = uuid4().hex[:8]
 
     @property
-    def key(self):
+    def key(self) -> tuple[str, str]:
         """The pair (name, singer) used to spot duplicate songs.
 
         Genre is left out on purpose: re-tagging a song does not make it a
@@ -79,7 +81,7 @@ class Song:
         """
         return (normalise(self.name), normalise(self.singer))
 
-    def matches(self, text):
+    def matches(self, text: str) -> bool:
         """Return True if ``text`` refers to this song.
 
         Both "Africa" and "Africa by Toto" are accepted, so the user does not
@@ -94,11 +96,11 @@ class Song:
         }
         return wanted in choices
 
-    def describe(self):
+    def describe(self) -> str:
         """Return a short one-line description of the song."""
         return f"{self.name} by {self.singer} ({self.genre})"
 
-    def to_dict(self):
+    def to_dict(self) -> dict:
         """Return the song as a dictionary so it can be saved as JSON."""
         return {
             "name": self.name,
@@ -108,7 +110,7 @@ class Song:
         }
 
     @classmethod
-    def from_dict(cls, data):
+    def from_dict(cls, data: dict) -> "Song":
         """Build a Song from saved JSON, raising ``ValidationError`` if it is bad."""
         if not isinstance(data, dict):
             raise ValidationError("Each song in the data file must be a JSON object.")
@@ -125,7 +127,7 @@ class Song:
 class Playlist:
     """An ordered list of songs that has its own name."""
 
-    def __init__(self, name, songs=None):
+    def __init__(self, name: str, songs: list[Song] | None = None) -> None:
         """Create a playlist, checking the name and adding any given songs."""
         self.name = clean(name, "playlist name", MAX_NAME)
         self.songs = []
@@ -134,20 +136,20 @@ class Playlist:
         for song in songs or []:
             self.add_song(song)
 
-    def __len__(self):
+    def __len__(self) -> int:
         """Support ``len(playlist)``, which gives the number of songs."""
         return len(self.songs)
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Song]:
         """Support ``for song in playlist``, in the order the songs are stored."""
         return iter(self.songs)
 
     @property
-    def key(self):
+    def key(self) -> str:
         """Normalised name, used for case-insensitive look-ups."""
         return normalise(self.name)
 
-    def add_song(self, song):
+    def add_song(self, song: Song) -> None:
         """Add ``song`` unless the playlist already holds the same one."""
         if self.find(song.name, song.singer) is not None:
             raise ValidationError(
@@ -157,7 +159,7 @@ class Playlist:
         self.songs.append(song)
         self.updated = now_text()
 
-    def find(self, name, singer=None):
+    def find(self, name: str, singer: str | None = None) -> Song | None:
         """Return the song matching ``name`` (and ``singer``), or None."""
         for song in self.songs:
             if singer is None:
@@ -167,7 +169,7 @@ class Playlist:
                 return song
         return None
 
-    def index_of(self, text):
+    def index_of(self, text: str) -> int:
         """Turn what the user typed into a position in the list.
 
         Accepts a song number ("2"), a title ("Africa") or a title and singer
@@ -195,7 +197,7 @@ class Playlist:
             )
         return matches[0]
 
-    def remove(self, index):
+    def remove(self, index: int) -> Song:
         """Remove the song at ``index`` and return it."""
         if not 0 <= index < len(self.songs):
             raise NotFoundError("That song number does not exist.")
@@ -203,12 +205,12 @@ class Playlist:
         self.updated = now_text()
         return song
 
-    def sort_by_name(self):
+    def sort_by_name(self) -> None:
         """Sort the songs alphabetically by their name."""
         self.songs.sort(key=lambda song: (sort_key(song.name), sort_key(song.singer)))
         self.updated = now_text()
 
-    def shuffle(self, rng):
+    def shuffle(self, rng: Random) -> None:
         """Shuffle the song order, making sure it differs when it possibly can.
 
         A plain ``rng.shuffle`` can, by chance, leave a short playlist in
@@ -223,12 +225,12 @@ class Playlist:
                 rng.shuffle(self.songs)
         self.updated = now_text()
 
-    def rename(self, new_name):
+    def rename(self, new_name: str) -> None:
         """Change the playlist's name."""
         self.name = clean(new_name, "playlist name", MAX_NAME)
         self.updated = now_text()
 
-    def to_dict(self):
+    def to_dict(self) -> dict:
         """Return the playlist, and its songs, as a dictionary for saving."""
         return {
             "name": self.name,
@@ -238,7 +240,7 @@ class Playlist:
         }
 
     @classmethod
-    def from_dict(cls, data):
+    def from_dict(cls, data: dict) -> "Playlist":
         """Build a Playlist, and its songs, from saved JSON."""
         if not isinstance(data, dict) or "name" not in data:
             raise ValidationError("Each saved playlist must have a name.")
@@ -261,7 +263,7 @@ class Duplicate:
     places: list = field(default_factory=list)
 
     @property
-    def playlists(self):
+    def playlists(self) -> list[str]:
         """The names of the playlists that contain this song."""
         return [name for name, _ in self.places]
 
@@ -269,41 +271,41 @@ class Duplicate:
 class Library:
     """All of the user's playlists, looked up by their normalised name."""
 
-    def __init__(self, playlists=None):
+    def __init__(self, playlists: list[Playlist] | None = None) -> None:
         """Build a library, optionally from a list of playlists to start with."""
-        self._items = {}
+        self._items: dict[str, Playlist] = {}
         for playlist in playlists or []:
             self._add(playlist)
 
-    def __len__(self):
+    def __len__(self) -> int:
         """Support ``len(library)``, which gives the number of playlists."""
         return len(self._items)
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Playlist]:
         """Support ``for playlist in library``, in display order."""
         return iter(self._items.values())
 
     # -- looking things up -------------------------------------------------
     @property
-    def playlists(self):
+    def playlists(self) -> list[Playlist]:
         """Every playlist, in the order they are currently displayed."""
         return list(self._items.values())
 
     @property
-    def names(self):
+    def names(self) -> list[str]:
         """Every playlist name, in display order."""
         return [playlist.name for playlist in self._items.values()]
 
     @property
-    def song_count(self):
+    def song_count(self) -> int:
         """How many songs there are in total, counting duplicates."""
         return sum(len(playlist) for playlist in self._items.values())
 
-    def has(self, name):
+    def has(self, name: str) -> bool:
         """Return True if a playlist with this name exists."""
         return normalise(name) in self._items
 
-    def get(self, name):
+    def get(self, name: str) -> Playlist:
         """Return the named playlist, or raise ``NotFoundError``."""
         key = normalise(name)
         if not key:
@@ -316,19 +318,19 @@ class Library:
         return self._items[key]
 
     # -- changing things ---------------------------------------------------
-    def _add(self, playlist):
+    def _add(self, playlist: Playlist) -> None:
         """Store a playlist, refusing a name that is already taken."""
         if playlist.key in self._items:
             raise ValidationError(f"A playlist called '{playlist.name}' already exists.")
         self._items[playlist.key] = playlist
 
-    def create(self, name):
+    def create(self, name: str) -> Playlist:
         """Create a new, empty playlist and return it."""
         playlist = Playlist(name)
         self._add(playlist)
         return playlist
 
-    def rename(self, old_name, new_name):
+    def rename(self, old_name: str, new_name: str) -> Playlist:
         """Rename a playlist, keeping every name unique."""
         playlist = self.get(old_name)
         cleaned = clean(new_name, "playlist name", MAX_NAME)
@@ -340,13 +342,13 @@ class Library:
         self._items[playlist.key] = playlist
         return playlist
 
-    def remove(self, name):
+    def remove(self, name: str) -> Playlist:
         """Delete a playlist and all of its songs."""
         playlist = self.get(name)
         del self._items[playlist.key]
         return playlist
 
-    def sort_by_name(self):
+    def sort_by_name(self) -> list[Playlist]:
         """Sort the playlists alphabetically by name."""
         if not self._items:
             raise PlaylistError("There are no playlists to sort yet.")
@@ -356,7 +358,7 @@ class Library:
         return self.playlists
 
     # -- duplicates --------------------------------------------------------
-    def find_duplicates(self):
+    def find_duplicates(self) -> list[Duplicate]:
         """Return every song that appears in more than one playlist.
 
         Songs are compared with ``Song.key``, which ignores capitals and
@@ -379,12 +381,12 @@ class Library:
         return duplicates
 
     # -- saving ------------------------------------------------------------
-    def to_dict(self):
+    def to_dict(self) -> dict:
         """Return the whole library as a dictionary ready to be saved as JSON."""
         return {"playlists": [playlist.to_dict() for playlist in self._items.values()]}
 
     @classmethod
-    def from_dict(cls, data):
+    def from_dict(cls, data: dict) -> "Library":
         """Rebuild the library from saved JSON."""
         if not isinstance(data, dict):
             raise ValidationError("The data file must contain a JSON object.")

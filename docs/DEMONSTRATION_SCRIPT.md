@@ -29,7 +29,7 @@ Login: **`user123` / `Givemetheykey123`**
 > playlist files.
 >
 > The code is split into nine small modules: the data classes, the login, storage, file
-> import and export, the screen, and the menu. There are **249 automated tests**. I'll
+> import and export, the screen, and the menu. There are **258 automated tests**. I'll
 > demonstrate all eleven required operations, then show the code and reflect on it."
 
 ---
@@ -53,8 +53,9 @@ Login: **`user123` / `Givemetheykey123`**
 *Sign out (`0`), restart, and get the password wrong three times.*
 
 > "Three failures lock the account for five minutes. The program says so and stops. It
-> never shows the menu. The brief allows the lock to be a message rather than a saved
-> timer, but the lock logic itself is real and the tests check the full five minutes."
+> never shows the menu. The end time of the lock is also written to `data/lock.txt`, so
+> closing the program and opening it again does not give a fresh set of three attempts —
+> the tests check that, and the full five minutes, without waiting."
 
 ---
 
@@ -194,7 +195,7 @@ Orchestra`, genre `Rock`.*
 **Strengths**
 
 > "Three things I am pleased with. First, the classes are small and each one has one job,
-> so it is easy to say where any rule lives. Second, it is properly tested: 249 tests
+> so it is easy to say where any rule lives. Second, it is properly tested: 258 tests
 > cover the data rules, the login and the lock, the files, and the whole menu driven by
 > scripted answers. Third, it protects the user's data: the file is written to a
 > temporary file and swapped in, a backup copy is kept, and deleting things asks first."
@@ -204,12 +205,10 @@ Orchestra`, genre `Rock`.*
 > "The weaknesses are clear too. There is only one account, hard-coded, because the brief
 > asks for that — a real system would need a table of users and a different random salt
 > for each. The data is a single JSON file, which is fine for one person but would break
-> if two copies ran at once. The five-minute lock is only remembered while the program is
-> running, so restarting clears it — the brief allows that, and saving it would be a small
-> change to `storage.py`. There is no undo, which is why deleting asks for confirmation.
+> if two copies ran at once. There is no undo, which is why deleting asks for confirmation.
 > And there is no audio: it manages the details of songs, not the music files."
 
-> "That is all eleven operations shown, plus the import, and 249 tests passing. Thank
+> "That is all eleven operations shown, plus the import, and 258 tests passing. Thank
 > you."
 
 ---

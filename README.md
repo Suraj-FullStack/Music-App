@@ -12,7 +12,7 @@ test suite.
 |---|---|
 | **Language** | Python 3.10+ (standard library only) |
 | **Interface** | Console / terminal — text in, text out |
-| **Tests** | 249 automated tests, 99% coverage |
+| **Tests** | 258 automated tests, 99% coverage |
 | **Data storage** | One JSON file (`data/library.json`) |
 
 ---
@@ -67,7 +67,7 @@ styling work, so the marks can go on:
 * automated testing.
 
 Text interfaces are also easy to test automatically: text goes in, text comes out. That is
-exactly how the 249 tests in this project work.
+exactly how the 258 tests in this project work.
 
 ### Opening a terminal
 
@@ -174,7 +174,7 @@ python3 -m pytest -q
 You should see:
 
 ```
-249 passed in 1.00s
+258 passed in 0.98s
 ```
 
 > On Windows use `python -m pytest -q` if `python3` is not recognised.
@@ -355,13 +355,13 @@ python3 -m pytest tests/test_models.py # one file
 python3 -m pytest -k duplicate        # tests with "duplicate" in the name
 ```
 
-**Current result: 249 passed, 99% coverage.**
+**Current result: 258 passed, 99% coverage.**
 
 | Test file | Tests | What it covers |
 |---|---:|---|
 | `tests/test_utils.py` | 10 | Tidying text, natural sorting, padding |
-| `tests/test_models.py` | 55 | Songs, playlists, duplicates, library rules |
-| `tests/test_auth.py` | 13 | Password hashing, attempt counting, the 5-minute lock |
+| `tests/test_models.py` | 57 | Songs, playlists, duplicates, library rules |
+| `tests/test_auth.py` | 20 | Password hashing, attempt counting, the 5-minute lock, the saved lock |
 | `tests/test_storage.py` | 12 | Saving and loading JSON, backups, broken files |
 | `tests/test_io.py` | 49 | Text / CSV / JSON import and the export report |
 | `tests/test_ui.py` | 43 | Printing, colour, prompts, tables, retry loops |
@@ -370,6 +370,19 @@ python3 -m pytest -k duplicate        # tests with "duplicate" in the name
 
 The brief asks for at least five features to be tested automatically; every option in the
 menu has several tests, including the login lock-out and the duplicate report.
+`docs/MARKING_SCHEME.md` names five of those features and the exact test file for each.
+
+Written evidence you can hand in:
+
+* **`docs/test_results.txt`** — the full verbose output of the last test run.
+* **`docs/coverage_html/index.html`** — the HTML coverage report (open it in a browser).
+
+The code is also checked for style with `ruff` (unused imports, line length, import order):
+
+```bash
+python3 -m pip install ruff
+python3 -m ruff check playlist_sorter tests demo     # All checks passed!
+```
 
 ---
 
@@ -424,7 +437,7 @@ Music-App/
 │   ├── ui.py                 # printing to the screen, asking questions
 │   ├── utils.py              # small helpers used in several places
 │   └── errors.py             # the errors the program raises on purpose
-├── tests/                    # 249 automated tests
+├── tests/                    # 258 automated tests
 ├── samples/                  # example files to import
 ├── demo/demo_run.py          # a narrated demonstration you can record
 ├── docs/                     # demonstration script, marking-scheme notes
@@ -492,6 +505,7 @@ Stated openly, as the reflection part of the assignment expects:
 2. **A JSON file** suits a single-user console program, but two copies of the program
    running at once could overwrite each other. A database would be the next step.
 3. **No audio playback** — the program manages song details, not music files.
-4. **The lock-out is held in memory**, so restarting the program clears it. The brief
-   allows this; saving the lock time in the data file would be a small change.
+4. **The lock-out is saved in `data/lock.txt`**, so closing the program during the five
+   minutes does not hand back a fresh set of three attempts; the lock still ends on time by
+   itself. The file is ignored by git, like the data file.
 5. **No undo** — actions that delete things ask for confirmation first.

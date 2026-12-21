@@ -4,7 +4,7 @@ import random
 
 import pytest
 
-from playlist_sorter.errors import NotFoundError, ValidationError
+from playlist_sorter.errors import NotFoundError, PlaylistError, ValidationError
 from playlist_sorter.models import Library, Playlist, Song
 
 
@@ -271,7 +271,7 @@ def test_sort_by_name_orders_the_playlists():
 
 
 def test_sort_by_name_needs_at_least_one_playlist(library):
-    with pytest.raises(Exception):
+    with pytest.raises(PlaylistError):
         library.sort_by_name()
 
 

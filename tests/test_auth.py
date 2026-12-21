@@ -137,3 +137,80 @@ def test_signing_out_clears_the_signed_in_flag():
     login.attempt(RIGHT_USER, RIGHT_PASSWORD)
     login.sign_out()
     assert login.signed_in is False
+
+
+# ---------------------------------------------------------------------------
+# The saved lock: closing the program must not give a fresh set of attempts
+# ---------------------------------------------------------------------------
+def test_the_lock_is_written_to_the_lock_file(tmp_path):
+    lock_file = tmp_path / "lock.txt"
+    login = Login(FakeClock(), lock_file=str(lock_file))
+    for _ in range(MAX_ATTEMPTS):
+        with pytest.raises(AuthError):
+            login.attempt(RIGHT_USER, "wrong")
+
+    assert lock_file.exists()
+    # The file holds the time the lock ends, so the next run knows when.
+    assert lock_file.read_text(encoding="utf-8").strip() == "2026-01-01T09:05:00"
+
+
+def test_a_saved_lock_is_still_locked_after_a_restart(tmp_path):
+    lock_file = tmp_path / "lock.txt"
+    clock = FakeClock()
+    first = Login(clock, lock_file=str(lock_file))
+    for _ in range(MAX_ATTEMPTS):
+        with pytest.raises(AuthError):
+            first.attempt(RIGHT_USER, "wrong")
+
+    # The program is closed and opened again one minute later.
+    clock.wait(1)
+    second = Login(clock, lock_file=str(lock_file))
+
+    assert second.locked is True
+    assert second.seconds_locked() == 4 * 60 + 1
+    with pytest.raises(AuthError):
+        second.attempt(RIGHT_USER, RIGHT_PASSWORD)
+
+
+def test_a_saved_lock_wears_off_by_itself(tmp_path):
+    lock_file = tmp_path / "lock.txt"
+    clock = FakeClock()
+    first = Login(clock, lock_file=str(lock_file))
+    for _ in range(MAX_ATTEMPTS):
+        with pytest.raises(AuthError):
+            first.attempt(RIGHT_USER, "wrong")
+
+    # More than five minutes pass before the program is opened again.
+    clock.wait(10)
+    second = Login(clock, lock_file=str(lock_file))
+
+    assert second.locked is False
+    assert second.attempt(RIGHT_USER, RIGHT_PASSWORD) is True
+    # The old file is tidied away once the lock has ended.
+    assert lock_file.exists() is False
+
+
+def test_a_damaged_lock_file_means_no_lock(tmp_path):
+    lock_file = tmp_path / "lock.txt"
+    lock_file.write_text("not a date", encoding="utf-8")
+    login = Login(FakeClock(), lock_file=str(lock_file))
+    assert login.locked is False
+    assert login.attempt(RIGHT_USER, RIGHT_PASSWORD) is True
+
+
+def test_a_missing_lock_file_means_no_lock(tmp_path):
+    login = Login(FakeClock(), lock_file=str(tmp_path / "lock.txt"))
+    assert login.locked is False
+
+
+def test_the_lock_file_is_removed_after_signing_in(tmp_path):
+    lock_file = tmp_path / "lock.txt"
+    clock = FakeClock()
+    login = Login(clock, lock_file=str(lock_file))
+    for _ in range(MAX_ATTEMPTS):
+        with pytest.raises(AuthError):
+            login.attempt(RIGHT_USER, "wrong")
+    clock.wait(6)
+
+    assert login.attempt(RIGHT_USER, RIGHT_PASSWORD) is True
+    assert lock_file.exists() is False

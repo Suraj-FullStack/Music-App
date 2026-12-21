@@ -54,7 +54,7 @@ def build(answers, library=None, signed_in=True):
 def run_menu(answers, library=None):
     """Sign in with the right details, run the menu answers, then sign out."""
     app, console = build(
-        [RIGHT_USER, RIGHT_PASSWORD] + list(answers) + ["0"],
+        [RIGHT_USER, RIGHT_PASSWORD, *answers, "0"],
         library=library,
         signed_in=False,
     )
@@ -339,8 +339,10 @@ def test_option_12_imports_a_text_file(tmp_path):
 def test_option_12_merges_into_an_existing_playlist(tmp_path):
     library = Library([Playlist("Road Trip", [Song("Africa", "Toto", "Rock")])])
     path = tmp_path / "list.txt"
-    path.write_text("Playlist: Road Trip\nAfrica | Toto | Rock\nSunset | The Midnight | Synthwave\n",
-                    encoding="utf-8")
+    path.write_text(
+        "Playlist: Road Trip\nAfrica | Toto | Rock\nSunset | The Midnight | Synthwave\n",
+        encoding="utf-8",
+    )
 
     app, console, _ = run_menu(["12", str(path)], library)
     assert [song.name for song in app.library.get("Road Trip")] == ["Africa", "Sunset"]
@@ -512,7 +514,10 @@ def test_option_8_sorts_all_playlists_even_when_one_is_empty():
 
 
 def test_option_9_shuffles_all_playlists_even_when_one_has_one_song():
-    library = Library([Playlist("Solo", [Song("Only", "A")]), Playlist("Pair", [Song("B", "X"), Song("A", "Y")])])
+    library = Library([
+        Playlist("Solo", [Song("Only", "A")]),
+        Playlist("Pair", [Song("B", "X"), Song("A", "Y")]),
+    ])
     app, console, _ = run_menu(["9", "1"], library=library)
     assert "Shuffled the songs in 1 playlist" in console.text()
 

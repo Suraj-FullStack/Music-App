@@ -14,7 +14,6 @@ Everything uses a temporary folder, so your real data file is never touched.
 """
 
 import argparse
-import random
 import sys
 import tempfile
 from pathlib import Path
@@ -23,12 +22,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from playlist_sorter.app import MusicPlaylistApp
-from playlist_sorter.auth import Login
-from playlist_sorter.errors import SessionTerminated
-from playlist_sorter.models import Library, Playlist, Song
-from playlist_sorter.storage import JsonStorage
-from playlist_sorter.ui import Console
+from playlist_sorter.app import MusicPlaylistApp  # noqa: E402
+from playlist_sorter.auth import Login  # noqa: E402
+from playlist_sorter.errors import SessionTerminated  # noqa: E402
+from playlist_sorter.models import Library, Song  # noqa: E402
+from playlist_sorter.storage import JsonStorage  # noqa: E402
+from playlist_sorter.ui import Console  # noqa: E402
 
 USERNAME = "user123"
 PASSWORD = "Givemetheykey123"

@@ -17,7 +17,6 @@ from playlist_sorter.fileio import (
 )
 from playlist_sorter.models import Playlist, Song
 
-
 # ---------------------------------------------------------------------------
 # Importing the text format
 # ---------------------------------------------------------------------------
@@ -153,7 +152,10 @@ def test_a_csv_file_is_read_as_csv(tmp_path):
 @pytest.fixture
 def playlists():
     return [
-        Playlist("Road Trip", [Song("Africa", "Toto", "Rock"), Song("Fast Car", "Tracy Chapman", "Folk")]),
+        Playlist(
+            "Road Trip",
+            [Song("Africa", "Toto", "Rock"), Song("Fast Car", "Tracy Chapman", "Folk")],
+        ),
         Playlist("Chill Vibes", [Song("Sunset", "The Midnight", "Synthwave")]),
     ]
 

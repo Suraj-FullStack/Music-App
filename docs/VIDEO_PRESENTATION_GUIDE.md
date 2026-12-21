@@ -18,7 +18,7 @@ Total prep time: about 20 minutes. Recording: about 3 takes, roughly 45 minutes.
 
 ```bash
 cd Music-App
-python3 -m pytest -q            # must print: 249 passed
+python3 -m pytest -q            # must print: 258 passed
 ```
 
 On Windows use `python -m` instead of `python3 -m`.
@@ -104,7 +104,7 @@ window. If you speak faster you will land near 12; if you stumble you have headr
 > find songs that appear in more than one playlist, sort and shuffle, and import or
 > export playlist files.
 >
-> The code is about 1,800 lines across eight modules, and there are 249 automated tests
+> The code is about 1,800 lines across eight modules, and there are 258 automated tests
 > which I will show you at the end."
 
 ---
@@ -377,10 +377,10 @@ cat exports/playlists.txt
 python3 -m pytest -q
 ```
 
-👁 `249 passed in 0.6s`
+👁 `258 passed in 0.6s`
 
 🗣
-> "The brief asks for at least five features tested automatically. There are 249 tests.
+> "The brief asks for at least five features tested automatically. There are 258 tests.
 >
 > They are layered. Unit tests check each rule on its own — for example that three wrong
 > passwords start the lock, and that 'Track 2' sorts before 'Track 10'.
@@ -420,7 +420,7 @@ python3 -m pytest -q --cov=playlist_sorter --cov-report=term
 > "Finally, an honest reflection on what I built.
 >
 > **The strengths.** First, the separation of concerns: `ui.py` never touches a file and
-> `models.py` never prints, which made the whole thing testable and made the 249 tests
+> `models.py` never prints, which made the whole thing testable and made the 258 tests
 > possible. Second, the small details that make it feel finished rather than a checklist:
 > natural number sorting, case-insensitive duplicate matching, atomic saves that keep a
 > backup so a crash mid-write cannot corrupt the data. Third, the error messages name the
@@ -454,7 +454,7 @@ python3 -m pytest -q --cov=playlist_sorter --cov-report=term
 > "To summarise: this is a console playlist manager with authentication, full add, edit
 > and delete control, duplicate detection across playlists, natural sorting, shuffling,
 > and import and export in three formats — built as eight focused modules, documented
-> throughout, and covered by 249 automated tests. Thank you for watching."
+> throughout, and covered by 258 automated tests. Thank you for watching."
 
 👁 Stop recording.
 

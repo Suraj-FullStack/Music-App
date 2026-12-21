@@ -10,7 +10,7 @@ pip install -r requirements-dev.txt
 python3 -m pytest -q
 ```
 
-Result: **249 passed, 99% coverage**.
+Result: **258 passed, 99% coverage**.
 
 ---
 
@@ -23,14 +23,17 @@ ask again if they are wrong; allow three attempts, then lock for five minutes.
 |---|---|---|
 | Ask for the details | `app.py` → `login_screen` | `test_the_right_details_bring_up_the_menu` |
 | Accept the right details | `auth.py` → `Login.attempt` | `test_correct_details_sign_the_user_in` |
+| The username is case-sensitive | `username.strip() != USERNAME` | `test_the_username_must_match_the_capitals` |
 | Ask again after a mistake | the `while` loop in `login_screen` | `test_a_wrong_password_asks_again` |
 | Three failures lock the account | `Login._failed` | `test_three_failures_lock_the_account` |
 | The lock lasts five minutes | `Login.seconds_locked`, `LOCK_MINUTES` | `test_the_lock_lasts_five_minutes` |
+| The lock survives a restart | `Login._remember_lock`, `_load_lock` | `test_a_saved_lock_is_still_locked_after_a_restart` |
 | A locked account refuses even the right password | `Login.attempt` checks the lock first | `test_a_locked_account_rejects_even_the_right_password` |
 | The menu only appears after signing in | `run()` returns 1 when the login fails | `test_three_wrong_attempts_lock_the_account` |
 
 The password itself is never in the source code — only its SHA-256 hash is stored, and the
-hash of what the user types is compared against it.
+hash of what the user types is compared against it. The login screen does not print the
+account details, so the password is never shown on screen.
 
 ---
 
@@ -87,11 +90,11 @@ grep -c "def " playlist_sorter/*.py
 | 6 | Find duplicated songs | `Library.find_duplicates` | `test_find_duplicates_finds_a_song_in_two_playlists`, `test_option_6_reports_the_duplicate_and_its_playlists` |
 | 7 | Sort playlists by name | `Library.sort_by_name` | `test_option_7_sorts_the_playlists` |
 | 8 | Sort songs in each playlist | `Playlist.sort_by_name` | `test_option_8_sorts_songs_in_every_playlist`, `test_sort_by_name_compares_numbers_numerically` |
-| 9 | Shuffle stored songs | `Playlist.shuffle` | `test_option_9_keeps_every_song`, `test_shuffle_keeps_every_song` |
+| 9 | Shuffle stored songs | `Playlist.shuffle` | `test_option_9_keeps_every_song`, `test_shuffle_keeps_every_song`, `test_shuffle_actually_changes_the_order` |
 | 10 | Export to a readable file | `fileio.render_text`, `export_library` | `test_export_ends_with_one_line_per_playlist`, `test_option_10_exports_a_text_file` |
 | 11 | A numbered menu to choose from | `MENU`, `app.menu_loop` | `test_the_menu_lists_every_option` |
 | — | Download/import a playlist from a file | `fileio.read_playlist_file` | `test_option_12_imports_a_text_file`, `test_option_12_merges_into_an_existing_playlist` |
-| — | Automated testing (10%) | 249 tests | the whole `tests/` folder |
+| — | Automated testing (10%) | 258 tests | the whole `tests/` folder |
 
 Details worth mentioning in the demonstration:
 
@@ -110,22 +113,48 @@ Details worth mentioning in the demonstration:
 
 ```
 tests/test_utils.py     10   the small helpers
-tests/test_models.py    55   songs, playlists, duplicates, library rules
-tests/test_auth.py      13   the password and the lock-out
+tests/test_models.py    57   songs, playlists, duplicates, library rules
+tests/test_auth.py      20   the password, the lock-out and the saved lock
 tests/test_storage.py   12   saving, loading, backups, broken files
 tests/test_io.py        49   importing three formats, and the export report
 tests/test_ui.py        43   printing, colour, prompts, tables, retry loops
 tests/test_app.py       60   the whole menu, driven by scripted answers
 tests/test_cli.py        7   the real program, run as a subprocess
                        ---
-                       249
+                       258
 ```
+
+### The five features the brief asks to be tested
+
+The brief asks for automated tests covering at least five features. Each one below has its
+own test file and its own named tests, so a marker can run a single file and see the
+feature working:
+
+| # | Feature | Test file | Example tests |
+|---|---|---|---|
+| 1 | Add a song, and reject a duplicate | `tests/test_app.py`, `tests/test_models.py` | `test_option_1_adds_a_song_to_a_new_playlist`, `test_adding_the_same_song_twice_is_rejected` |
+| 2 | Find duplicated songs across playlists | `tests/test_models.py`, `tests/test_app.py` | `test_find_duplicates_finds_a_song_in_two_playlists`, `test_option_6_reports_the_duplicate_and_its_playlists` |
+| 3 | Sort playlists and songs by name | `tests/test_models.py`, `tests/test_app.py` | `test_sort_by_name_orders_the_playlists`, `test_sort_by_name_compares_numbers_numerically` |
+| 4 | Shuffle stored songs | `tests/test_models.py`, `tests/test_app.py` | `test_shuffle_keeps_every_song`, `test_shuffle_actually_changes_the_order` |
+| 5 | Export playlists and songs to a readable file | `tests/test_io.py`, `tests/test_app.py` | `test_export_ends_with_one_line_per_playlist`, `test_option_10_exports_a_text_file` |
+| 6 | Import a playlist from a file | `tests/test_io.py`, `tests/test_app.py` | `test_option_12_imports_a_text_file`, `test_read_csv_keeps_the_last_playlist_name` |
+| 7 | Login and the five-minute lock-out | `tests/test_auth.py`, `tests/test_app.py` | `test_three_failures_lock_the_account`, `test_a_saved_lock_is_still_locked_after_a_restart` |
+
+Run one feature on its own, for example:
+
+```bash
+python3 -m pytest tests/test_auth.py -v
+python3 -m pytest tests/test_io.py -k export -v
+```
+
+`docs/test_results.txt` holds the full verbose output of the last run, and
+`docs/coverage_html/index.html` is the HTML coverage report (99% overall).
 
 What the tests show:
 
 1. **Unit tests** for each rule on its own (`test_models.py`).
 2. **Tests for every feature**, at least two each — well past the "at least five" the brief
-   asks for.
+   asks for (see the feature table above).
 3. **Temporary folders** (`tmp_path`) so tests never touch the real data file.
 4. **Pretend time** — `FakeClock` checks the full five-minute lock without waiting.
 5. **Fixed random seed** so the shuffle test is repeatable.

@@ -477,6 +477,10 @@ def main(argv=None):
 
     ``--data PATH``  use a different data file (default ``data/library.json``)
     ``--no-colour``  turn off the colours (useful when recording the demo)
+
+    The lock file is kept beside the data file (so ``data/lock.txt`` by
+    default), which means closing the program during a lock-out does not give
+    a fresh set of three attempts.
     """
     parser = argparse.ArgumentParser(
         prog="playlist-sorter",
@@ -499,5 +503,9 @@ def main(argv=None):
         ui.error(str(error))
         return 2
 
-    app = MusicPlaylistApp(library=library, storage=storage, ui=ui)
+    # The lock file sits beside the data file, so ``data/library.json`` gets
+    # ``data/lock.txt``.  A lock left by an earlier run is picked up here.
+    lock_file = Path(args.data).with_name("lock.txt")
+    login = Login(lock_file=str(lock_file))
+    app = MusicPlaylistApp(library=library, storage=storage, login=login, ui=ui)
     return app.run()

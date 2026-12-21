@@ -57,9 +57,11 @@ def read_playlist_file(path):
     try:
         text = path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
-        raise FileError(f"'{path}' is not a text file. Please save it as UTF-8.")
+        raise FileError(
+            f"'{path}' is not a text file. Please save it as UTF-8."
+        ) from None
     except OSError as error:
-        raise FileError(f"Could not read '{path}': {error}")
+        raise FileError(f"Could not read '{path}': {error}") from error
 
     suffix = path.suffix.lower()
     if suffix == ".csv":
@@ -142,6 +144,13 @@ def _split_fields(line):
     return [line.strip()]
 
 
+def _cell(row, index):
+    """Return the cell at ``index`` in ``row``, or "" if the row is too short."""
+    if index is None or index >= len(row):
+        return ""
+    return row[index].strip()
+
+
 def read_csv(text, source="the CSV file"):
     """Read a CSV file with playlist, song, singer and genre columns."""
     rows = list(csv.reader(io.StringIO(text)))
@@ -172,13 +181,7 @@ def read_csv(text, source="the CSV file"):
         if not any(field.strip() for field in row):
             continue
 
-        def value(index):
-            """Read one cell from the row, or "" if the row is too short."""
-            if index is None or index >= len(row):
-                return ""
-            return row[index].strip()
-
-        name = value(i_playlist) or last_name
+        name = _cell(row, i_playlist) or last_name
         if not name:
             continue
         last_name = name
@@ -186,7 +189,7 @@ def read_csv(text, source="the CSV file"):
         try:
             if name not in playlists:
                 playlists[name] = Playlist(name)
-            song = Song(value(i_song), value(i_singer), value(i_genre) or "Unknown")
+            song = Song(_cell(row, i_song), _cell(row, i_singer), _cell(row, i_genre) or "Unknown")
             playlists[name].add_song(song)
         except ValidationError:
             continue
@@ -202,7 +205,9 @@ def read_json(text, source="the JSON file"):
     try:
         data = json.loads(text)
     except json.JSONDecodeError as error:
-        raise FileError(f"'{source}' is not valid JSON (line {error.lineno}).")
+        raise FileError(
+            f"'{source}' is not valid JSON (line {error.lineno})."
+        ) from error
 
     if isinstance(data, dict):
         data = data.get("playlists")
@@ -333,5 +338,5 @@ def export_library(playlists, path, fmt="text"):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
     except OSError as error:
-        raise FileError(f"Could not write '{path}': {error}")
+        raise FileError(f"Could not write '{path}': {error}") from error
     return path
