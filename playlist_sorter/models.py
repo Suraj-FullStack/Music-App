@@ -35,8 +35,9 @@ def clean(value: str, label: str, limit: int = MAX_TEXT) -> str:
     """Check that ``value`` is usable text and return it tidied up.
 
     Extra spaces are removed, and empty or over-long input raises a
-    ``ValidationError`` with a message that names the field, for example
-    "Song name cannot be empty".
+    ``ValidationError``.  ``label`` is the name of the field and is used in
+    the message, for example "Song name cannot be empty"; ``limit`` is the
+    longest text allowed (120 characters unless a shorter one is given).
     """
     if not isinstance(value, str):
         raise ValidationError(f"{label[0].upper()}{label[1:]} is required.")
@@ -111,7 +112,11 @@ class Song:
 
     @classmethod
     def from_dict(cls, data: dict) -> "Song":
-        """Build a Song from saved JSON, raising ``ValidationError`` if it is bad."""
+        """Build a Song from saved JSON.
+
+        ``data`` is the dictionary that was stored for one song.  Raises
+        ``ValidationError`` if it is not a dictionary or has no name/singer.
+        """
         if not isinstance(data, dict):
             raise ValidationError("Each song in the data file must be a JSON object.")
         if "name" not in data or "singer" not in data:
@@ -172,10 +177,11 @@ class Playlist:
     def index_of(self, text: str) -> int:
         """Turn what the user typed into a position in the list.
 
-        Accepts a song number ("2"), a title ("Africa") or a title and singer
-        ("Africa by Toto").  Raises ``NotFoundError`` if nothing matches and
-        ``ValidationError`` if the title matches more than one song, so the
-        program never edits the wrong track by accident.
+        ``text`` is the answer typed at the prompt.  It accepts a song number
+        ("2"), a title ("Africa") or a title and singer ("Africa by Toto").
+        Raises ``NotFoundError`` if nothing matches and ``ValidationError`` if
+        the title matches more than one song, so the program never edits the
+        wrong track by accident.
         """
         text = str(text).strip()
         if not text:
@@ -205,6 +211,26 @@ class Playlist:
         self.updated = now_text()
         return song
 
+    def replace_song(self, index: int, song: Song) -> Song:
+        """Put ``song`` in the place of the song at ``index``, and return the old song.
+
+        This is how "change song details" works: the edited song keeps its
+        position in the playlist.  The change is refused if the new name and
+        singer are the same as another song already in the playlist, so
+        editing a song can never create a duplicate.
+        """
+        if not 0 <= index < len(self.songs):
+            raise NotFoundError("That song number does not exist.")
+        old = self.songs[index]
+        clash = self.find(song.name, song.singer)
+        if clash is not None and clash is not old:
+            raise ValidationError(
+                f"'{song.name}' by {song.singer} is already in this playlist."
+            )
+        self.songs[index] = song
+        self.updated = now_text()
+        return old
+
     def sort_by_name(self) -> None:
         """Sort the songs alphabetically by their name."""
         self.songs.sort(key=lambda song: (sort_key(song.name), sort_key(song.singer)))
@@ -226,7 +252,7 @@ class Playlist:
         self.updated = now_text()
 
     def rename(self, new_name: str) -> None:
-        """Change the playlist's name."""
+        """Change the playlist's name to ``new_name``."""
         self.name = clean(new_name, "playlist name", MAX_NAME)
         self.updated = now_text()
 
@@ -241,7 +267,7 @@ class Playlist:
 
     @classmethod
     def from_dict(cls, data: dict) -> "Playlist":
-        """Build a Playlist, and its songs, from saved JSON."""
+        """Build a Playlist, and its songs, from the saved JSON in ``data``."""
         if not isinstance(data, dict) or "name" not in data:
             raise ValidationError("Each saved playlist must have a name.")
         songs = [Song.from_dict(item) for item in data.get("songs", [])]
@@ -325,13 +351,17 @@ class Library:
         self._items[playlist.key] = playlist
 
     def create(self, name: str) -> Playlist:
-        """Create a new, empty playlist and return it."""
+        """Create a new, empty playlist called ``name`` and return it."""
         playlist = Playlist(name)
         self._add(playlist)
         return playlist
 
     def rename(self, old_name: str, new_name: str) -> Playlist:
-        """Rename a playlist, keeping every name unique."""
+        """Rename the playlist called ``old_name`` to ``new_name``.
+
+        The new name must not be taken by a different playlist.  The renamed
+        playlist is returned so the caller can show it.
+        """
         playlist = self.get(old_name)
         cleaned = clean(new_name, "playlist name", MAX_NAME)
         new_key = normalise(cleaned)
@@ -343,7 +373,7 @@ class Library:
         return playlist
 
     def remove(self, name: str) -> Playlist:
-        """Delete a playlist and all of its songs."""
+        """Delete the playlist called ``name`` and all of its songs."""
         playlist = self.get(name)
         del self._items[playlist.key]
         return playlist
@@ -387,7 +417,7 @@ class Library:
 
     @classmethod
     def from_dict(cls, data: dict) -> "Library":
-        """Rebuild the library from saved JSON."""
+        """Rebuild the library from the saved JSON in ``data``."""
         if not isinstance(data, dict):
             raise ValidationError("The data file must contain a JSON object.")
         raw = data.get("playlists")

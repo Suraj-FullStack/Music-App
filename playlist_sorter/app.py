@@ -25,7 +25,7 @@ from .fileio import export_library, read_playlist_file, render_text
 from .models import GENRES, Library, Song
 from .storage import JsonStorage
 from .ui import LINE_WIDTH, Console
-from .utils import now_text, plural, safe_filename
+from .utils import plural, safe_filename
 
 # The menu.  Options 1-10 are the ten operations from the coursework brief,
 # in the brief's own order, so the screen can be checked against the task
@@ -70,7 +70,8 @@ class MusicPlaylistApp:
 
         Every argument has a sensible default, so the program itself only has
         to pass ``library``, ``storage`` and ``ui``.  The tests pass their own
-        ``ui`` (to feed in answers) and ``rng`` (for a repeatable shuffle).
+        ``ui`` (to feed in answers) and ``rng`` (for a repeatable shuffle), and
+        their own ``login`` when they want a fake clock.
         """
         self.library = library or Library()
         self.storage = storage
@@ -262,15 +263,9 @@ class MusicPlaylistApp:
         singer = self.ui.ask_text("Singer name", default=song.singer)
         genre = self.ui.ask_text("Genre", default=song.genre, max_length=40)
 
+        # The playlist checks for a clash, so the rule stays in one place.
         updated = Song(name, singer, genre, song.song_id)
-        clash = playlist.find(updated.name, updated.singer)
-        if clash is not None and clash is not song:
-            raise ValidationError(
-                f"'{updated.name}' by {updated.singer} is already in this playlist."
-            )
-
-        playlist.songs[index] = updated
-        playlist.updated = now_text()
+        playlist.replace_song(index, updated)
         self.save()
         self.ui.success(f"Updated song {index + 1} in '{playlist.name}'.")
         self.ui.show_playlist(playlist)

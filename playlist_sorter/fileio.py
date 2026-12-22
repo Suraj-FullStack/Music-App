@@ -23,6 +23,7 @@ Export
 import csv
 import io
 import json
+from collections.abc import Iterable
 from pathlib import Path
 
 from .errors import FileError, ValidationError
@@ -42,11 +43,12 @@ LINE_WIDTH = 86
 # ---------------------------------------------------------------------------
 # Importing
 # ---------------------------------------------------------------------------
-def read_playlist_file(path):
+def read_playlist_file(path: str | Path) -> list[Playlist]:
     """Read ``path`` and return the playlists it contains.
 
-    The file type is chosen from the file extension: ``.csv`` and ``.json``
-    have their own readers, and anything else is read as the text format.
+    ``path`` may be given as a string or a ``Path``.  The file type is chosen
+    from the file extension: ``.csv`` and ``.json`` have their own readers,
+    and anything else is read as the text format.
     """
     path = Path(path)
     if not path.exists():
@@ -71,8 +73,13 @@ def read_playlist_file(path):
     return read_text(text, path.stem)
 
 
-def read_text(text, default_name="Imported Playlist"):
-    """Read the plain-text playlist format described at the top of this file."""
+def read_text(text: str, default_name: str = "Imported Playlist") -> list[Playlist]:
+    """Read the plain-text playlist format described at the top of this file.
+
+    ``text`` is the whole file as one string.  ``default_name`` is used when a
+    file starts with song lines and has no ``Playlist:`` line, so those songs
+    still have somewhere to go.
+    """
     playlists = []
     current = None
 
@@ -136,7 +143,7 @@ def read_text(text, default_name="Imported Playlist"):
     return playlists
 
 
-def _split_fields(line):
+def _split_fields(line: str) -> list[str]:
     """Split a song line into its parts on ``|``, a tab or a comma."""
     for separator in ("|", "\t", ","):
         if separator in line:
@@ -144,15 +151,25 @@ def _split_fields(line):
     return [line.strip()]
 
 
-def _cell(row, index):
-    """Return the cell at ``index`` in ``row``, or "" if the row is too short."""
+def _cell(row: list[str], index: int | None) -> str:
+    """Return the cell at ``index`` in ``row``, or "" if the row is too short.
+
+    ``index`` is the column position, or None when the file has no such
+    column.  Short rows are common in hand-written CSV, so they are tolerated
+    instead of raising an index error.
+    """
     if index is None or index >= len(row):
         return ""
     return row[index].strip()
 
 
-def read_csv(text, source="the CSV file"):
-    """Read a CSV file with playlist, song, singer and genre columns."""
+def read_csv(text: str, source: str = "the CSV file") -> list[Playlist]:
+    """Read a CSV file with playlist, song, singer and genre columns.
+
+    ``text`` is the whole file as one string and ``source`` is the name used
+    in error messages.  The first row must be a header; the columns are found
+    by name, so their order does not matter.
+    """
     rows = list(csv.reader(io.StringIO(text)))
     if not rows:
         raise FileError(f"'{source}' is empty.")
@@ -200,8 +217,12 @@ def read_csv(text, source="the CSV file"):
     return result
 
 
-def read_json(text, source="the JSON file"):
-    """Read a JSON playlist file produced by the JSON export."""
+def read_json(text: str, source: str = "the JSON file") -> list[Playlist]:
+    """Read a JSON playlist file produced by the JSON export.
+
+    ``text`` is the whole file as one string and ``source`` is the name used
+    in error messages.
+    """
     try:
         data = json.loads(text)
     except json.JSONDecodeError as error:
@@ -228,7 +249,7 @@ def read_json(text, source="the JSON file"):
 # ---------------------------------------------------------------------------
 # Exporting
 # ---------------------------------------------------------------------------
-def render_text(playlists):
+def render_text(playlists: Iterable[Playlist]) -> str:
     """Return the readable text report for ``playlists``."""
     playlists = list(playlists)
     lines = [
@@ -264,8 +285,8 @@ def render_text(playlists):
     return "\n".join(lines) + "\n"
 
 
-def render_table(playlist):
-    """Return the rows of the song table for one playlist."""
+def render_table(playlist: Playlist) -> list[str]:
+    """Return the rows of the song table for ``playlist``."""
     header = (
         "  "
         + cell("#", W_NUMBER, "right")
@@ -295,7 +316,7 @@ def render_table(playlist):
     return rows
 
 
-def render_csv(playlists):
+def render_csv(playlists: Iterable[Playlist]) -> str:
     """Return the playlists as CSV text."""
     output = io.StringIO()
     writer = csv.writer(output, lineterminator="\n")
@@ -308,17 +329,19 @@ def render_csv(playlists):
     return output.getvalue()
 
 
-def render_json(playlists):
+def render_json(playlists: Iterable[Playlist]) -> str:
     """Return the playlists as JSON text that ``read_json`` can load again."""
     data = {"playlists": [playlist.to_dict() for playlist in playlists]}
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
-def export_library(playlists, path, fmt="text"):
+def export_library(
+    playlists: Iterable[Playlist], path: str | Path, fmt: str = "text"
+) -> Path:
     """Write ``playlists`` to ``path`` and return the path that was written.
 
-    ``fmt`` is "text", "csv" or "json".  If it is "auto", the format is chosen
-    from the file extension.
+    ``path`` is the file to create and ``fmt`` is "text", "csv" or "json".
+    If ``fmt`` is "auto", the format is chosen from the file extension.
     """
     path = Path(path)
     fmt = fmt.lower()

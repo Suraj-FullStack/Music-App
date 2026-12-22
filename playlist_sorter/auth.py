@@ -90,8 +90,10 @@ class Login:
     def attempt(self, username: str, password: str) -> bool:
         """Check one login attempt.
 
-        Returns True on success.  Raises ``AuthError`` with a message for the
-        user when the details are wrong or the account is locked.
+        ``username`` and ``password`` are exactly what the user typed; the
+        password is hashed before it is compared.  Returns True on success.
+        Raises ``AuthError`` with a message for the user when the details are
+        wrong or the account is locked.
         """
         if self.locked:
             minutes, seconds = divmod(self.seconds_locked(), 60)
