@@ -29,7 +29,7 @@ Login: **`user123` / `Givemetheykey123`**
 > playlist files.
 >
 > The code is split into nine small modules: the data classes, the login, storage, file
-> import and export, the screen, and the menu. There are **258 automated tests**. I'll
+> import and export, the screen, and the menu. There are **265 automated tests**. I'll
 > demonstrate all eleven required operations, then show the code and reflect on it."
 
 ---
@@ -195,7 +195,7 @@ Orchestra`, genre `Rock`.*
 **Strengths**
 
 > "Three things I am pleased with. First, the classes are small and each one has one job,
-> so it is easy to say where any rule lives. Second, it is properly tested: 258 tests
+> so it is easy to say where any rule lives. Second, it is properly tested: 265 tests
 > cover the data rules, the login and the lock, the files, and the whole menu driven by
 > scripted answers. Third, it protects the user's data: the file is written to a
 > temporary file and swapped in, a backup copy is kept, and deleting things asks first."
@@ -208,7 +208,7 @@ Orchestra`, genre `Rock`.*
 > if two copies ran at once. There is no undo, which is why deleting asks for confirmation.
 > And there is no audio: it manages the details of songs, not the music files."
 
-> "That is all eleven operations shown, plus the import, and 258 tests passing. Thank
+> "That is all eleven operations shown, plus the import, and 265 tests passing. Thank
 > you."
 
 ---

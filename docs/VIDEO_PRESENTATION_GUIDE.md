@@ -18,7 +18,7 @@ Total prep time: about 20 minutes. Recording: about 3 takes, roughly 45 minutes.
 
 ```bash
 cd Music-App
-python3 -m pytest -q            # must print: 258 passed
+python3 -m pytest -q            # must print: 265 passed
 ```
 
 On Windows use `python -m` instead of `python3 -m`.
@@ -104,7 +104,7 @@ window. If you speak faster you will land near 12; if you stumble you have headr
 > find songs that appear in more than one playlist, sort and shuffle, and import or
 > export playlist files.
 >
-> The code is about 1,800 lines across eight modules, and there are 258 automated tests
+> The code is about 2,000 lines across eight modules, and there are 265 automated tests
 > which I will show you at the end."
 
 ---
@@ -377,10 +377,10 @@ cat exports/playlists.txt
 python3 -m pytest -q
 ```
 
-👁 `258 passed in 0.6s`
+👁 `265 passed in 0.9s`
 
 🗣
-> "The brief asks for at least five features tested automatically. There are 258 tests.
+> "The brief asks for at least five features tested automatically. There are 265 tests.
 >
 > They are layered. Unit tests check each rule on its own — for example that three wrong
 > passwords start the lock, and that 'Track 2' sorts before 'Track 10'.
@@ -396,7 +396,7 @@ python3 -m pytest -q
 python3 -m pytest -q --cov=playlist_sorter --cov-report=term
 ```
 
-👁 Coverage table — total 99%.
+👁 Coverage table — total 100%.
 
 🗣
 > "Statement coverage is 99 percent. Every module is at 100 except the menu, which is at
@@ -420,7 +420,7 @@ python3 -m pytest -q --cov=playlist_sorter --cov-report=term
 > "Finally, an honest reflection on what I built.
 >
 > **The strengths.** First, the separation of concerns: `ui.py` never touches a file and
-> `models.py` never prints, which made the whole thing testable and made the 258 tests
+> `models.py` never prints, which made the whole thing testable and made the 265 tests
 > possible. Second, the small details that make it feel finished rather than a checklist:
 > natural number sorting, case-insensitive duplicate matching, atomic saves that keep a
 > backup so a crash mid-write cannot corrupt the data. Third, the error messages name the
@@ -429,10 +429,11 @@ python3 -m pytest -q --cov=playlist_sorter --cov-report=term
 >
 > **The weaknesses.** I want to be specific about three.
 >
-> The first is that the five-minute lock only lasts while the program is running. If the
-> user closes the program and reopens it, the counter resets, so a determined user can
-> keep guessing. Storing the lock time in the data file would fix it, and I chose not to
-> because it would let the file itself be edited to remove the lock.
+> The first is that the lock is stored in a plain text file, `data/lock.txt`, so a user
+> who can open the project folder could delete that file and get a fresh set of three
+> attempts. Storing it somewhere the user cannot edit would fix it — on a real system that
+> would be a server, not the user's own disk. I kept the file because it is what makes the
+> lock survive a restart, and it is easy to show in the demonstration.
 >
 > The second is that genre is free text. There is a suggested list on screen, but I do not
 > enforce it, so 'Rock', 'rock' and 'Rock!!' become three different genres and the data is
@@ -454,7 +455,7 @@ python3 -m pytest -q --cov=playlist_sorter --cov-report=term
 > "To summarise: this is a console playlist manager with authentication, full add, edit
 > and delete control, duplicate detection across playlists, natural sorting, shuffling,
 > and import and export in three formats — built as eight focused modules, documented
-> throughout, and covered by 258 automated tests. Thank you for watching."
+> throughout, and covered by 265 automated tests. Thank you for watching."
 
 👁 Stop recording.
 

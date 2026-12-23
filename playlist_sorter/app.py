@@ -22,7 +22,7 @@ from pathlib import Path
 from .auth import MAX_ATTEMPTS, USERNAME, Login
 from .errors import AuthError, PlaylistError, SessionTerminated, ValidationError
 from .fileio import export_library, read_playlist_file, render_text
-from .models import GENRES, Library, Song
+from .models import GENRES, Library, Playlist, Song
 from .storage import JsonStorage
 from .ui import LINE_WIDTH, Console
 from .utils import plural, safe_filename
@@ -65,7 +65,14 @@ class MusicPlaylistApp:
     so the tests can feed in answers and a fixed random seed.
     """
 
-    def __init__(self, library=None, storage=None, login=None, ui=None, rng=None):
+    def __init__(
+        self,
+        library: Library | None = None,
+        storage: JsonStorage | None = None,
+        login: Login | None = None,
+        ui: Console | None = None,
+        rng: random.Random | None = None,
+    ) -> None:
         """Set up the application, one collaborator at a time.
 
         Every argument has a sensible default, so the program itself only has
@@ -78,10 +85,9 @@ class MusicPlaylistApp:
         self.login = login or Login()
         self.ui = ui or Console()
         self.rng = rng or random.Random()
-        self.running = False
 
     # -- starting and saving -----------------------------------------------
-    def run(self):
+    def run(self) -> int:
         """Show the login screen, then the menu.  Returns an exit code."""
         try:
             if not self.login_screen():
@@ -93,13 +99,13 @@ class MusicPlaylistApp:
             self.ui.info(str(message))
             return 0
 
-    def save(self):
+    def save(self) -> None:
         """Save the library, if the program was given somewhere to save it."""
         if self.storage is not None:
             self.storage.save(self.library)
 
     # -- login -------------------------------------------------------------
-    def login_screen(self):
+    def login_screen(self) -> bool:
         """Ask for the username and password until they are right.
 
         Returns True once the user is signed in, or False if the account has
@@ -138,7 +144,7 @@ class MusicPlaylistApp:
             self.ui.success(f"Welcome, {username.strip()}.")
             return True
 
-    def read_password(self):
+    def read_password(self) -> str:
         """Read the password, hiding it when the program is in a real terminal."""
         if getattr(sys.stdin, "isatty", lambda: False)():
             try:
@@ -148,7 +154,7 @@ class MusicPlaylistApp:
         return self.ui.ask("  Password: ")
 
     # -- menu --------------------------------------------------------------
-    def menu_loop(self):
+    def menu_loop(self) -> None:
         """Show the menu and run the chosen option until the user signs out."""
         handlers = {
             "1": self.add_song,
@@ -166,12 +172,10 @@ class MusicPlaylistApp:
             "13": self.create_playlist,
         }
 
-        self.running = True
-        while self.running:
+        while True:
             self.show_menu()
             choice = self.ui.ask("  Option (1-13, 0 to sign out): ").strip()
             if choice in ("0", "q", "quit", "exit"):
-                self.running = False
                 self.ui.blank()
                 self.ui.info("Signed out. Goodbye!")
                 break
@@ -189,7 +193,7 @@ class MusicPlaylistApp:
                 self.ui.error(str(error))
             self.ui.pause()
 
-    def show_menu(self):
+    def show_menu(self) -> None:
         """Print the status line and the list of options."""
         duplicates = len(self.library.find_duplicates())
         self.ui.blank()
@@ -199,7 +203,7 @@ class MusicPlaylistApp:
         self.ui.write(self.ui.colourise("-" * LINE_WIDTH, "dim"))
 
     # -- asking which playlist / song --------------------------------------
-    def choose_playlist(self):
+    def choose_playlist(self) -> Playlist:
         """Ask for a playlist by number or by name and return it."""
         if not len(self.library):
             raise ValidationError(
@@ -220,7 +224,7 @@ class MusicPlaylistApp:
             except PlaylistError as error:
                 self.ui.error(str(error))
 
-    def choose_song(self, playlist):
+    def choose_song(self, playlist: Playlist) -> str:
         """Show the playlist's songs and ask which one the user means."""
         if not playlist.songs:
             raise ValidationError(f"Playlist '{playlist.name}' has no songs.")
@@ -229,7 +233,7 @@ class MusicPlaylistApp:
         return self.ui.ask_text("Song", max_length=120)
 
     # -- 1. add a song -----------------------------------------------------
-    def add_song(self):
+    def add_song(self) -> None:
         """Add a song (name, singer and genre) to a playlist."""
         if not len(self.library):
             name = self.ui.ask_text("New playlist name", max_length=60)
@@ -251,7 +255,7 @@ class MusicPlaylistApp:
         self.ui.show_playlist(playlist)
 
     # -- 2. change song details --------------------------------------------
-    def change_song(self):
+    def change_song(self) -> None:
         """Change a song's name, singer and/or genre."""
         playlist = self.choose_playlist()
         reference = self.choose_song(playlist)
@@ -271,7 +275,7 @@ class MusicPlaylistApp:
         self.ui.show_playlist(playlist)
 
     # -- 3. rename a playlist ----------------------------------------------
-    def rename_playlist(self):
+    def rename_playlist(self) -> None:
         """Rename a playlist."""
         playlist = self.choose_playlist()
         new_name = self.ui.ask_text("New playlist name", max_length=60)
@@ -280,7 +284,7 @@ class MusicPlaylistApp:
         self.ui.success(f"Renamed the playlist to '{self.library.get(new_name).name}'.")
 
     # -- 4. remove a playlist ----------------------------------------------
-    def remove_playlist(self):
+    def remove_playlist(self) -> None:
         """Remove a playlist together with all of its songs."""
         playlist = self.choose_playlist()
         if not self.ui.ask_yes_no(
@@ -293,7 +297,7 @@ class MusicPlaylistApp:
         self.ui.success(f"Removed '{playlist.name}' and {plural(len(playlist), 'song')}.")
 
     # -- 5. remove a song --------------------------------------------------
-    def remove_song(self):
+    def remove_song(self) -> None:
         """Remove one song from a playlist."""
         playlist = self.choose_playlist()
         reference = self.choose_song(playlist)
@@ -304,7 +308,7 @@ class MusicPlaylistApp:
         self.ui.show_playlist(playlist)
 
     # -- 6. duplicated songs -----------------------------------------------
-    def find_duplicates(self):
+    def find_duplicates(self) -> None:
         """Show every song that appears in more than one playlist."""
         duplicates = self.library.find_duplicates()
         self.ui.section("Duplicated songs")
@@ -328,7 +332,7 @@ class MusicPlaylistApp:
         self.ui.info("Playlists containing a repeated song: " + ", ".join(names))
 
     # -- 7. sort playlists -------------------------------------------------
-    def sort_playlists(self):
+    def sort_playlists(self) -> None:
         """Sort the playlists alphabetically by name."""
         playlists = self.library.sort_by_name()
         self.save()
@@ -336,7 +340,7 @@ class MusicPlaylistApp:
         self.ui.write_lines([f"  {number}. {p.name}" for number, p in enumerate(playlists, 1)])
 
     # -- 8. sort songs -----------------------------------------------------
-    def sort_songs(self):
+    def sort_songs(self) -> None:
         """Sort songs by name, in every playlist or in one chosen playlist."""
         if not self.library.song_count:
             raise ValidationError("There are no songs to sort yet.")
@@ -360,7 +364,7 @@ class MusicPlaylistApp:
             self.ui.show_playlist(playlist)
 
     # -- 9. shuffle --------------------------------------------------------
-    def shuffle_songs(self):
+    def shuffle_songs(self) -> None:
         """Shuffle the song order, in every playlist or in one chosen playlist."""
         if not self.library.song_count:
             raise ValidationError("There are no songs to shuffle yet.")
@@ -386,7 +390,7 @@ class MusicPlaylistApp:
             self.ui.show_playlist(playlist)
 
     # -- 10. export --------------------------------------------------------
-    def export_playlists(self):
+    def export_playlists(self) -> None:
         """Export the playlists and their songs to a readable file."""
         if not len(self.library):
             raise ValidationError("There are no playlists to export.")
@@ -414,7 +418,7 @@ class MusicPlaylistApp:
         self.ui.success(f"Exported to '{written}' in {label.lower()} format.")
 
     # -- 11. show everything -----------------------------------------------
-    def show_everything(self):
+    def show_everything(self) -> None:
         """Show every playlist with its songs and the totals."""
         self.ui.section("Library")
         self.ui.show_library(self.library.playlists)
@@ -425,7 +429,7 @@ class MusicPlaylistApp:
         )
 
     # -- 12. import --------------------------------------------------------
-    def import_playlist(self):
+    def import_playlist(self) -> None:
         """Download (import) playlists from a text, CSV or JSON file.
 
         An imported playlist whose name already exists is merged into the
@@ -459,7 +463,7 @@ class MusicPlaylistApp:
         self.ui.show_library(self.library.playlists)
 
     # -- 13. create a playlist ---------------------------------------------
-    def create_playlist(self):
+    def create_playlist(self) -> None:
         """Create a new, empty playlist."""
         name = self.ui.ask_text("New playlist name", max_length=60)
         playlist = self.library.create(name)
@@ -467,7 +471,7 @@ class MusicPlaylistApp:
         self.ui.success(f"Created playlist '{playlist.name}'.")
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> int:
     """Start the program from the command line.
 
     ``--data PATH``  use a different data file (default ``data/library.json``)

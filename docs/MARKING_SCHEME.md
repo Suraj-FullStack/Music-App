@@ -10,7 +10,7 @@ pip install -r requirements-dev.txt
 python3 -m pytest -q
 ```
 
-Result: **258 passed, 99% coverage**.
+Result: **265 passed, 100% coverage** (statements and branches, every module).
 
 ---
 
@@ -75,6 +75,15 @@ grep -c "def " playlist_sorter/*.py
 | Comments explaining the awkward parts | the temporary-file swap in `storage.py`, the `Track 2` / `Track 10` sort in `utils.py` |
 | Comments explaining decisions | why genre is left out of the duplicate check, why the password hash is stored |
 | A docstring example | the text format block at the top of `fileio.py` |
+| Parameter explanations | every function and method docstring names its parameters — e.g. `Login.attempt(username, password)`, `Playlist.shuffle(rng)`, `Console.choose(question, options)`, `JsonStorage.__init__(path, backup)` |
+| Return values | the docstrings say what is returned and when an error is raised ("Returns True once the user is signed in, or False if the account has been locked") |
+| Type hints on every function | `def add_song(self) -> None:`, `def choose_playlist(self) -> Playlist:`, `def attempt(self, username: str, password: str) -> bool:` — all nine modules |
+| Test docstrings | all 265 test functions have a one-line docstring saying which rule they check |
+| Comments explaining tricky logic | the `handlers` dict and `while True:` in `app.menu_loop`, the clash check in `models.replace_song`, the `Path.replace` swap in `storage.py` |
+
+Every module (`app.py`, `auth.py`, `errors.py`, `fileio.py`, `models.py`, `storage.py`,
+`ui.py`, `utils.py`) starts with a docstring, every class has one, and there are no
+undocumented public functions.
 
 ---
 
@@ -83,7 +92,7 @@ grep -c "def " playlist_sorter/*.py
 | # | Required operation | Code | Tests |
 |---|---|---|---|
 | 1 | Add song (name, singer, genre) | `app.add_song`, `Playlist.add_song` | `test_option_1_adds_a_song_to_a_new_playlist`, `test_adding_the_same_song_twice_is_rejected` |
-| 2 | Change song details | `app.change_song` | `test_option_2_changes_the_name`, `test_option_2_will_not_create_a_duplicate` |
+| 2 | Change song details | `app.change_song`, `Playlist.replace_song` | `test_option_2_changes_the_name`, `test_option_2_will_not_create_a_duplicate`, `test_replace_song_keeps_the_place_in_the_playlist`, `test_replace_song_rejects_a_song_number_that_does_not_exist` |
 | 3 | Rename playlist | `app.rename_playlist`, `Library.rename` | `test_option_3_renames_the_playlist`, `test_rename_cannot_clash_with_another_playlist` |
 | 4 | Remove playlist and its songs | `app.remove_playlist`, `Library.remove` | `test_option_4_removes_the_playlist_and_its_songs` |
 | 5 | Remove a song | `app.remove_song`, `Playlist.remove` | `test_option_5_removes_one_song`, `test_option_5_can_find_the_song_by_name` |
@@ -94,7 +103,7 @@ grep -c "def " playlist_sorter/*.py
 | 10 | Export to a readable file | `fileio.render_text`, `export_library` | `test_export_ends_with_one_line_per_playlist`, `test_option_10_exports_a_text_file` |
 | 11 | A numbered menu to choose from | `MENU`, `app.menu_loop` | `test_the_menu_lists_every_option` |
 | — | Download/import a playlist from a file | `fileio.read_playlist_file` | `test_option_12_imports_a_text_file`, `test_option_12_merges_into_an_existing_playlist` |
-| — | Automated testing (10%) | 258 tests | the whole `tests/` folder |
+| — | Automated testing (10%) | 265 tests, 100% coverage | the whole `tests/` folder |
 
 Details worth mentioning in the demonstration:
 
@@ -113,15 +122,17 @@ Details worth mentioning in the demonstration:
 
 ```
 tests/test_utils.py     10   the small helpers
-tests/test_models.py    57   songs, playlists, duplicates, library rules
-tests/test_auth.py      20   the password, the lock-out and the saved lock
+tests/test_models.py    61   songs, playlists, duplicates, library rules, replace_song
+tests/test_auth.py      22   the password, the lock-out, the saved lock, unwritable lock file
 tests/test_storage.py   12   saving, loading, backups, broken files
 tests/test_io.py        49   importing three formats, and the export report
 tests/test_ui.py        43   printing, colour, prompts, tables, retry loops
-tests/test_app.py       60   the whole menu, driven by scripted answers
+tests/test_app.py       61   the whole menu, driven by scripted answers
 tests/test_cli.py        7   the real program, run as a subprocess
                        ---
-                       258
+                       265
+
+Coverage                              100%   (1,009 statements, 296 branches, 0 missed)
 ```
 
 ### The five features the brief asks to be tested
@@ -148,7 +159,7 @@ python3 -m pytest tests/test_io.py -k export -v
 ```
 
 `docs/test_results.txt` holds the full verbose output of the last run, and
-`docs/coverage_html/index.html` is the HTML coverage report (99% overall).
+`docs/coverage_html/index.html` is the HTML coverage report (100% overall).
 
 What the tests show:
 
@@ -161,6 +172,9 @@ What the tests show:
 6. **The whole menu driven by scripted answers** (`FakeConsole`), including the login.
 7. **The real program as a subprocess** (`test_cli.py`), which checks the exit codes, that
    data survives a restart, and that a broken data file is reported rather than crashing.
+8. **Every line and branch is exercised** — `pytest --cov` reports 100% statement and
+   branch coverage across all nine modules, including the error paths (a lock file that
+   cannot be written, a damaged data file, an unwritable export path).
 
 ---
 
