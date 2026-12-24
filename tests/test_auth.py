@@ -116,7 +116,7 @@ def test_the_lock_lasts_five_minutes():
         with pytest.raises(AuthError):
             login.attempt(RIGHT_USER, "wrong")
 
-    assert login.seconds_locked() == 5 * 60 + 1
+    assert login.seconds_locked() == 5 * 60
 
     clock.wait(4)
     assert login.locked is True
@@ -183,7 +183,7 @@ def test_a_saved_lock_is_still_locked_after_a_restart(tmp_path):
     second = Login(clock, lock_file=str(lock_file))
 
     assert second.locked is True
-    assert second.seconds_locked() == 4 * 60 + 1
+    assert second.seconds_locked() == 4 * 60
     with pytest.raises(AuthError):
         second.attempt(RIGHT_USER, RIGHT_PASSWORD)
 

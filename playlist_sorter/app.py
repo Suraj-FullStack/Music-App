@@ -14,9 +14,9 @@ message, so the program never crashes and always returns to the menu.
 """
 
 import argparse
-import getpass
 import random
-import sys
+import time
+from collections.abc import Callable
 from pathlib import Path
 
 from .auth import MAX_ATTEMPTS, USERNAME, Login
@@ -72,19 +72,23 @@ class MusicPlaylistApp:
         login: Login | None = None,
         ui: Console | None = None,
         rng: random.Random | None = None,
+        sleep: Callable[[float], None] | None = None,
     ) -> None:
         """Set up the application, one collaborator at a time.
 
         Every argument has a sensible default, so the program itself only has
         to pass ``library``, ``storage`` and ``ui``.  The tests pass their own
-        ``ui`` (to feed in answers) and ``rng`` (for a repeatable shuffle), and
-        their own ``login`` when they want a fake clock.
+        ``ui`` (to feed in answers), ``rng`` (for a repeatable shuffle), their
+        own ``login`` when they want a fake clock, and their own ``sleep`` so
+        the lock-out timer can be checked without waiting five real minutes.
         """
         self.library = library or Library()
         self.storage = storage
         self.login = login or Login()
         self.ui = ui or Console()
         self.rng = rng or random.Random()
+        # ``time.sleep`` is only used by the lock-out timer below.
+        self.sleep = sleep or time.sleep
 
     # -- starting and saving -----------------------------------------------
     def run(self) -> int:
@@ -128,13 +132,22 @@ class MusicPlaylistApp:
                 self.ui.error(str(error))
                 if self.login.locked:
                     # The last failure has just started the lock, so there is
-                    # no point asking for the details again.
+                    # no point asking for the details again: show the timer
+                    # and wait for it to run out.
                     self.ui.blank()
-                    self.ui.warn(
-                        "The account is now locked for 5 minutes. "
-                        "Please close the program and try again later."
-                    )
-                    return False
+                    self.ui.warn("The account is now locked for 5 minutes.")
+                    self.ui.blank()
+                    self.wait_out_lock()
+                    if self.login.locked:
+                        self.ui.blank()
+                        self.ui.warn(
+                            "Please try again once the timer has finished."
+                        )
+                        return False
+                    self.ui.blank()
+                    self.ui.success("The lock has ended. Please sign in again.")
+                    self.ui.blank()
+                    continue
                 left = MAX_ATTEMPTS - self.login.failed_attempts
                 self.ui.warn(f"{plural(left, 'attempt')} left before the account is locked.")
                 self.ui.blank()
@@ -145,13 +158,18 @@ class MusicPlaylistApp:
             return True
 
     def read_password(self) -> str:
-        """Read the password, hiding it when the program is in a real terminal."""
-        if getattr(sys.stdin, "isatty", lambda: False)():
-            try:
-                return getpass.getpass("  Password: ")
-            except (EOFError, KeyboardInterrupt):
-                pass
-        return self.ui.ask("  Password: ")
+        """Read the password, showing a ``*`` for each character typed."""
+        return self.ui.ask_password()
+
+    def wait_out_lock(self) -> None:
+        """Show the lock-out timer counting down and wait for it to finish.
+
+        The seconds left are read from the login each time, so the timer ends
+        exactly when the lock does.  ``self.sleep`` is passed in so the tests
+        can use a fake one instead of waiting for real time to pass.
+        """
+        self.ui.warn("The account is locked. Please wait for the timer to finish.")
+        self.ui.countdown(self.login.seconds_locked, self.sleep)
 
     # -- menu --------------------------------------------------------------
     def menu_loop(self) -> None:

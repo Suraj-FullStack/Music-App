@@ -15,6 +15,7 @@ fresh set of three attempts.
 """
 
 import hashlib
+import math
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -85,7 +86,13 @@ class Login:
             self.failed_attempts = 0
             self._forget_lock()
             return 0
-        return int(left) + 1
+        # Rounded up, so a part-second still left counts as a whole second.
+        return math.ceil(left)
+
+    def lock_message(self) -> str:
+        """Return a sentence saying how long is left on the lock."""
+        minutes, seconds = divmod(self.seconds_locked(), 60)
+        return f"Account locked. Try again in {minutes}m {seconds:02d}s."
 
     def attempt(self, username: str, password: str) -> bool:
         """Check one login attempt.
@@ -96,10 +103,7 @@ class Login:
         wrong or the account is locked.
         """
         if self.locked:
-            minutes, seconds = divmod(self.seconds_locked(), 60)
-            raise AuthError(
-                f"Account locked. Try again in {minutes}m {seconds:02d}s."
-            )
+            raise AuthError(self.lock_message())
 
         if not username.strip() or not password.strip():
             raise AuthError("Please type both the username and the password.")
@@ -109,11 +113,11 @@ class Login:
         # accident.
         if username.strip() != USERNAME:
             self._failed()
-            raise AuthError("Wrong username. Please try again.")
+            raise AuthError(self._after_failure("Wrong username. Please try again."))
 
         if hash_password(password) != PASSWORD_HASH:
             self._failed()
-            raise AuthError("Wrong password. Please try again.")
+            raise AuthError(self._after_failure("Wrong password. Please try again."))
 
         self.failed_attempts = 0
         self.signed_in = True
@@ -126,6 +130,12 @@ class Login:
         if self.failed_attempts >= MAX_ATTEMPTS:
             self._locked_until = self._clock() + timedelta(minutes=LOCK_MINUTES)
             self._remember_lock()
+
+    def _after_failure(self, message: str) -> str:
+        """Return ``message``, or the lock message if this failure started the lock."""
+        if self.locked:
+            return self.lock_message()
+        return message
 
     def sign_out(self) -> None:
         """Mark the user as signed out (called when they choose option 0)."""

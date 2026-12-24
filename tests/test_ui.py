@@ -342,3 +342,95 @@ def test_table_line_pads_every_column():
     assert "Africa" in line and "Toto" in line and "Rock" in line
     # Four columns plus separators makes a reasonably wide row.
     assert len(line) > 50
+
+
+# ---------------------------------------------------------------------------
+# The masked password and the lock-out timer
+# ---------------------------------------------------------------------------
+def test_read_masked_shows_one_star_per_character(monkeypatch):
+    """Each character typed is shown as a star, and Enter finishes the input."""
+    keys = iter(["a", "b", "c", "\r"])
+    printed = []
+    monkeypatch.setattr("sys.stdout.write", printed.append)
+    from playlist_sorter.ui import read_masked
+
+    assert read_masked("  Password: ", lambda: next(keys)) == "abc"
+    assert "".join(printed) == "  Password: ***\n"
+
+
+def test_read_masked_backspace_removes_the_last_character(monkeypatch):
+    """Backspace rubs out the last star and takes the character off the answer."""
+    from playlist_sorter.ui import ERASE, read_masked
+
+    keys = iter(["a", "b", "\x7f", "c", "\r"])
+    printed = []
+    monkeypatch.setattr("sys.stdout.write", printed.append)
+    assert read_masked("", lambda: next(keys)) == "ac"
+    assert printed.count(ERASE) == 1
+
+
+def test_read_masked_ignores_other_control_keys(monkeypatch):
+    """Control keys such as Tab are ignored rather than added to the password."""
+    from playlist_sorter.ui import read_masked
+
+    keys = iter(["a", "\t", "b", "\r"])
+    monkeypatch.setattr("sys.stdout.write", lambda text: None)
+    assert read_masked("", lambda: next(keys)) == "ab"
+
+
+def test_read_masked_turns_ctrl_c_into_session_terminated(monkeypatch):
+    """Ctrl+C at the password prompt ends the session cleanly."""
+    from playlist_sorter.ui import read_masked
+
+    keys = iter(["a", "\x03"])
+    monkeypatch.setattr("sys.stdout.write", lambda text: None)
+    with pytest.raises(SessionTerminated):
+        read_masked("", lambda: next(keys))
+
+
+def test_read_masked_turns_ctrl_d_into_session_terminated(monkeypatch):
+    """Ctrl+D at the password prompt ends the session cleanly."""
+    from playlist_sorter.ui import read_masked
+
+    keys = iter(["a", "\x04"])
+    monkeypatch.setattr("sys.stdout.write", lambda text: None)
+    with pytest.raises(SessionTerminated):
+        read_masked("", lambda: next(keys))
+
+
+def test_ask_password_reads_a_line_when_nobody_is_typing():
+    """Without a real terminal the password is read like any other answer."""
+    ui, _, _ = make_console(["secret"])
+    assert ui.ask_password() == "secret"
+
+
+def test_lock_line_formats_minutes_and_seconds():
+    """The timer line shows the time left as minutes and seconds."""
+    ui, _, _ = make_console()
+    assert ui.lock_line(301) == "  Account locked. Try again in 5:01"
+    assert ui.lock_line(59) == "  Account locked. Try again in 0:59"
+
+
+def test_countdown_prints_the_time_left_when_not_a_terminal():
+    """When nobody is watching, the timer is printed once and nothing sleeps."""
+    ui, printed, _ = make_console()
+    slept = []
+    ui.countdown(lambda: 30, slept.append)
+    assert printed == ["  Account locked. Try again in 0:30"]
+    assert slept == []
+
+
+def test_countdown_ticks_down_on_a_terminal(monkeypatch):
+    """On a real terminal the timer is redrawn once a second until it ends."""
+    seconds = [2, 1, 0]
+    written = []
+    monkeypatch.setattr("sys.stdout.write", written.append)
+    monkeypatch.setattr("sys.stdout.flush", lambda: None)
+    # Pretend a person is at a real terminal.
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
+    printed = []
+    ui = Console(output=printed.append, colour=False)
+    slept = []
+    ui.countdown(lambda: seconds.pop(0) if seconds else 0, slept.append)
+    assert len(slept) == 2
+    assert any("Try again in 0:02" in line for line in written)

@@ -5,6 +5,7 @@ can be tested without a keyboard: the tests pass in their own ``output`` and
 ``input`` functions and check what was printed.
 """
 
+import os
 import sys
 from collections.abc import Callable, Iterable, Sequence
 from typing import Any
@@ -12,6 +13,12 @@ from typing import Any
 from .errors import SessionTerminated
 from .models import Playlist
 from .utils import cell, plural
+
+# What the password is replaced with as it is typed, so someone looking over
+# the user's shoulder cannot read it.
+MASK = "*"
+# What is written when Backspace removes a character from the password.
+ERASE = "\b \b"
 
 # Colours are only switched on when the output is a real terminal, so a file
 # full of odd escape codes is never created when the output is redirected.
@@ -60,6 +67,19 @@ class Console:
         if colour == "auto":
             colour = getattr(sys.stdout, "isatty", lambda: False)()
         self.colour = bool(colour)
+
+    @property
+    def live(self) -> bool:
+        """True when a person is typing at a real terminal.
+
+        The animated parts - a timer counting down, keys read one at a time so
+        a password can be shown as ``*`` - only make sense at a real terminal.
+        When input is piped in, or a test is driving the program, they fall
+        back to plain line-by-line behaviour.
+        """
+        if not self.interactive:
+            return False
+        return bool(getattr(sys.stdin, "isatty", lambda: False)())
 
     # -- printing ----------------------------------------------------------
     def write(self, text: str = "") -> None:
@@ -143,6 +163,58 @@ class Console:
         except KeyboardInterrupt:
             self.write("")
             raise SessionTerminated("Stopped by the user (Ctrl-C).") from None
+
+    def ask_password(self, prompt: str = "  Password: ") -> str:
+        """Ask for a password, showing ``*`` instead of the characters typed.
+
+        ``prompt`` is shown before the cursor.  On a real terminal the keys are
+        read one at a time so the password itself never appears on the screen,
+        only a ``*`` for each character.  When nobody is typing (the scripted
+        tests, or input piped from a file) the answer is read a line at a time
+        in the usual way.
+        """
+        if not self.live:
+            return self.ask(prompt)
+        return read_masked(prompt, _read_key)
+
+    def lock_line(self, seconds: int) -> str:
+        """Return the lock-out timer line for ``seconds`` of lock left."""
+        return f"  Account locked. Try again in {seconds // 60}:{seconds % 60:02d}"
+
+    def countdown(
+        self,
+        left: Callable[[], int],
+        sleep: Callable[[float], None],
+        step: float = 1.0,
+    ) -> None:
+        """Show the lock-out timer and wait until it reaches zero.
+
+        ``left`` is called to find out how many seconds are still on the lock,
+        and ``sleep`` waits ``step`` seconds between one redraw and the next.
+        Both are passed in so the tests can use a fake clock instead of waiting
+        five real minutes.  The timer is redrawn on the same line, so the
+        number counts down in place.
+        """
+        if not self.live:
+            # Nobody is watching a terminal (piped input or a test), so do not
+            # sit sleeping for five minutes: print the time left and let the
+            # lock file keep the account locked from the next run onwards.
+            if left() > 0:
+                self.write(self.lock_line(left()))
+            return
+        while True:
+            seconds = left()
+            if seconds <= 0:
+                break
+            self._rewrite(self.lock_line(seconds))
+            sleep(step)
+        self._rewrite("")
+        self.write("")
+
+    def _rewrite(self, text: str) -> None:
+        """Replace the line the cursor is on with ``text``."""
+        sys.stdout.write("\r" + text.ljust(LINE_WIDTH - 1))
+        sys.stdout.flush()
 
     def ask_text(
         self,
@@ -280,6 +352,77 @@ class Console:
             )
         )
         self.write(self.colourise("=" * LINE_WIDTH, "dim"))
+
+
+def read_masked(prompt: str, read_key: Callable[[], str]) -> str:
+    """Read a password one key at a time and show ``*`` for each character.
+
+    ``prompt`` is printed first.  ``read_key`` returns one key press as a
+    string, so the tests can feed in the keys they like; the program passes
+    ``_read_key``, which reads from the real keyboard.  Enter finishes the
+    input, Backspace rubs out the last ``*``, and Ctrl-C or Ctrl-D stop the
+    session, just as they do at any other prompt.
+    """
+    typed: list[str] = []
+    write = sys.stdout.write
+    write(prompt)
+    sys.stdout.flush()
+    try:
+        while True:
+            char = read_key()
+            if char in ("\r", "\n"):
+                break
+            if char in ("\x7f", "\b"):
+                # Backspace: take the last character off and rub out its '*'.
+                if typed:
+                    typed.pop()
+                    write(ERASE)
+                    sys.stdout.flush()
+                continue
+            if char == "\x03":
+                raise KeyboardInterrupt
+            if char == "\x04":
+                raise EOFError
+            if char < " ":
+                # Any other control key (arrows, Tab) is simply ignored.
+                continue
+            typed.append(char)
+            write(MASK)
+            sys.stdout.flush()
+    except KeyboardInterrupt:
+        write("\n")
+        raise SessionTerminated("Stopped by the user (Ctrl-C).") from None
+    except EOFError:
+        write("\n")
+        raise SessionTerminated("Input closed (Ctrl-D).") from None
+    write("\n")
+    sys.stdout.flush()
+    return "".join(typed)
+
+
+def _read_key() -> str:  # pragma: no cover - needs a real terminal
+    """Read one key press straight from the keyboard, without waiting for Enter.
+
+    ``termios`` and ``tty`` are used on macOS and Linux to turn off the usual
+    line-by-line input; on Windows the C runtime's ``msvcrt`` does the same
+    job.  This is only ever called when the program is attached to a real
+    terminal, so there is nothing sensible to do with it in the tests.
+    """
+    if os.name == "nt":
+        import msvcrt
+
+        return msvcrt.getwch()
+
+    import termios
+    import tty
+
+    fd = sys.stdin.fileno()
+    saved = termios.tcgetattr(fd)
+    try:
+        tty.setraw(fd)
+        return sys.stdin.read(1)
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, saved)
 
 
 def table_line(number: Any, song: str, singer: str, genre: str) -> str:

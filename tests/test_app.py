@@ -577,24 +577,30 @@ def test_option_9_shuffles_all_playlists_even_when_one_has_one_song():
     assert "Shuffled the songs in 1 playlist" in console.text()
 
 
-def test_the_password_is_hidden_in_a_real_terminal(monkeypatch):
-    """The password is hidden in a real terminal."""
+def test_read_password_uses_the_masked_prompt(monkeypatch):
+    """The password is read through ask_password, which shows * for each key."""
     app, _ = build([], signed_in=True)
-    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
-    monkeypatch.setattr("getpass.getpass", lambda prompt="": RIGHT_PASSWORD)
+    asked = {}
+
+    def fake_ask_password(prompt="  Password: "):
+        asked["prompt"] = prompt
+        return RIGHT_PASSWORD
+
+    monkeypatch.setattr(app.ui, "ask_password", fake_ask_password)
     assert app.read_password() == RIGHT_PASSWORD
+    assert "Password" in asked["prompt"]
 
 
-def test_a_hidden_password_prompt_falls_back_when_it_is_interrupted(monkeypatch):
-    """If getpass is interrupted the password is asked for in the normal way."""
-    app, console = build([RIGHT_PASSWORD], signed_in=True)
-
-    def interrupted(prompt=""):
-        raise EOFError
-
-    monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
-    monkeypatch.setattr("getpass.getpass", interrupted)
-    assert app.read_password() == RIGHT_PASSWORD
+def test_the_lock_timer_is_shown_after_three_failures():
+    """After three failures the timer is printed and the login is refused."""
+    app, console = build(
+        [RIGHT_USER, "wrong"] * 3 + [RIGHT_USER, RIGHT_PASSWORD],
+        signed_in=False,
+    )
+    assert app.run() == 1
+    text = console.text()
+    assert "locked" in text.lower()
+    assert "Account locked. Try again in" in text
 
 
 # ---------------------------------------------------------------------------
